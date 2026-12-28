@@ -6,7 +6,7 @@ The goal is a reproducible, maintainable VR setup that does not require SteamVR,
 
 ## Status
 
-The manual base installation and an independently built, standalone base runtime have both launched Elite Dangerous in VR on one Steam Machine running SteamOS 3.9.8 (BUILD_ID 20261208.2). Pinned source fetching, isolated build-root preparation, Monado and xrizer compilation, staging, and the first hardware launch succeeded. The initial standalone deployment required a manual executable-permission repair; the deployment script has since been corrected, but a fresh deployment with that correction still needs validation.
+The manual base installation and an independently built, standalone base runtime have both launched Elite Dangerous in VR on one Steam Machine running SteamOS 3.9.8 (BUILD_ID 20261208.2). Pinned source fetching, isolated build-root preparation, Monado and xrizer compilation, staging, and the first hardware launch succeeded. The initial standalone deployment required a manual executable-permission repair. A subsequent deployment with the corrected installer passed host linkage, executable permissions, file capability verification, and an in-game hardware smoke test without manual repairs. A known-good copy of the first runtime was retained for rollback.
 
 | Component | Base | Experimental (planned) |
 | --- | --- | --- |
@@ -14,7 +14,7 @@ The manual base installation and an independently built, standalone base runtime
 | Elite bridge | xrizer (OpenVR → OpenXR) | ED-UP native OpenXR |
 | PSVR2 passthrough | Not configured | Investigate DriverKit support |
 | Headset audio | Not configured | Reuse validated base audio setup |
-| Installation | Standalone hardware launch verified; corrected deployment pending retest | Not yet verified |
+| Installation | Standalone deployment and hardware launch verified on the reference Steam Machine | Not yet verified |
 
 Base runtime path:
 
@@ -130,7 +130,7 @@ VR application or Monado service, then launch:
 ./scripts/launch-elite.sh
 ```
 
-The first hardware smoke test of this standalone path succeeded after a manual executable-permission repair. Keep the existing manual installation available for rollback until a fresh deployment with the corrected installer has passed testing.
+The corrected installer has passed deployment and an in-game hardware smoke test on the reference Steam Machine. Keep a known-good runtime available for rollback until upgrade and rollback procedures have been validated.
 
 ### Standalone deployment policy
 
@@ -186,7 +186,7 @@ The reference profile requests display mode index 2 (89.91 Hz on this particular
 - [x] Validate the xrizer build stage on SteamOS.
 - [x] Implement protected standalone base deployment.
 - [x] Launch Elite in VR with the independently built standalone runtime on SteamOS (initial deployment required a manual executable-permission repair).
-- [ ] Retest deployment and host linkage with the corrected installer.
+- [x] Retest deployment, host linkage and hardware launch with the corrected installer.
 - [ ] Validate a fresh side-by-side base install and safe upgrade/rollback.
 - [ ] Enable PSVR2 earbud audio and document the validated steps.
 - [ ] Implement an isolated experimental DriverKit profile.
