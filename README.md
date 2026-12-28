@@ -6,7 +6,7 @@ The goal is a reproducible, maintainable VR setup that does not require SteamVR,
 
 ## Status
 
-The manual base installation has been demonstrated on one Steam Machine. The repository launcher has also been smoke-tested successfully on that Steam Machine using the existing native Monado installation. The automated installer is **not yet implemented**; its dry run only prints the intended configuration.
+The manual base installation has been demonstrated on one Steam Machine. The repository launcher has also been smoke-tested successfully on that Steam Machine using the existing native Monado installation. The automated installer now supports pinned source fetching and isolated build-root preparation. These stages still need a Steam Machine smoke test; compilation and deployment are **not yet implemented**.
 
 | Component | Base | Experimental (planned) |
 | --- | --- | --- |
@@ -39,6 +39,34 @@ ED-UP is not needed in the base setup. The experimental goal is to use its nativ
 
 No privileges or host modifications are used by these commands.
 
+## Prepare an independent base installation
+
+From your normal desktop user:
+
+```bash
+./install.sh --profile base --fetch
+./install.sh --profile base --prepare
+```
+
+The first command clones the exact pinned Monado and xrizer revisions into
+`build/base/sources/` in this repository. It does not need sudo, and refuses
+to overwrite a checkout with local changes or a different revision.
+
+The second requests sudo to create an isolated, root-owned build root at
+`/var/lib/steamos-native-vr/build-roots/<SteamOS BUILD_ID>/rootfs`.
+It downloads signed packages from Valve's repositories for the installed
+SteamOS version, using a separate keyring and package database. It checks
+the installed glibc and gcc-libs versions against the host before marking
+the build root ready. All package installation and upgrades take place
+in the new root, not on the host. Several gigabytes of storage may be needed.
+A failed or mismatched build root is retained for inspection rather than
+deleted or silently reused. The existing `/var/lib/monado-native` runtime
+is not changed.
+
+These two commands are development milestones, not a complete VR installation.
+Do not run the entire installer as root. The experimental profile still
+supports only `--dry-run`.
+
 ## Test the launcher with an existing native installation
 
 Terminology: the reference runtime is already installed at `/var/lib/monado-native`; a future automated install will use `/var/lib/steamos-native-vr/base` to avoid overwriting it.
@@ -65,13 +93,15 @@ The reference profile requests display mode index 2 (89.91 Hz on this particular
 
 - [x] Preserve known-good revisions and configuration.
 - [x] Smoke-test the repository launcher on physical hardware.
-- [ ] Automate the isolated build root, Monado build, and xrizer build.
+- [x] Implement pinned source fetching and isolated build-root preparation.
+- [ ] Smoke-test source fetching and root preparation on SteamOS.
+- [ ] Automate Monado and xrizer compilation.
 - [ ] Validate a fresh side-by-side base install and safe upgrade/rollback.
 - [ ] Enable PSVR2 earbud audio and document the validated steps.
 - [ ] Implement an isolated experimental DriverKit profile.
 - [ ] Test passthrough and ED-UP without xrizer.
 - [ ] Document performance, supported SteamOS versions, and known issues for community testing.
 
-See [the reference configuration](docs/reference-build.md) for the original build findings and safety constraints. Run `bash tests/smoke.sh` for the non-hardware CLI checks.
+See [the reference configuration](docs/reference-build.md) for the original build findings and safety constraints. Run `bash tests/smoke.sh` and `bash tests/preparation.sh` for the non-hardware checks.
 
 The project scripts are MIT-licensed. Upstream components retain their respective licenses. This is an independent project, not affiliated with Valve, Sony, Frontier or the upstream projects.

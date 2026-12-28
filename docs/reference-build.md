@@ -21,9 +21,12 @@ revision has passed a controlled comparison.
 
 The repository pins Monado at
 `f00d9558bf51ad70ca84664b0b48434ace83becf` and xrizer at
-`d01051e67d75a6a302ef4dbb12c15477c330fa60`. The source remote URLs and
-whether either checkout had uncommitted changes should be confirmed before
-automating the builds. The xrizer binary used in the reference was built
+`d01051e67d75a6a302ef4dbb12c15477c330fa60`. The confirmed upstream origins are
+[Monado](https://gitlab.freedesktop.org/monado/monado.git) and
+[xrizer](https://github.com/Supreeeme/xrizer). Both reference checkouts
+reported no local changes. The manual Monado checkout was cloned from
+the local Envision source tree; the automated fetch uses its upstream
+origin directly. The xrizer binary used in the reference was built
 by Envision; an independent xrizer build is not yet validated.
 
 ## Build approach
@@ -41,12 +44,24 @@ Monado binary built against compatible SteamOS packages did acquire it.
   database and keyring. Do not disable signature checks. The build root
   ownership and mount points matter; root-owned directories avoid the unsafe
   path transition warnings seen during early bootstrap testing.
-- Known build packages: base, base-devel, holo-keyring, git, cmake, ninja,
-  python, eigen, vulkan-headers, vulkan-icd-loader, glslang, shaderc, libusb,
-  hidapi, wayland, wayland-protocols, libdrm, libglvnd, mesa, systemd-libs,
-  libx11, libxcb, libxrandr, opencv, ceres-solver, libjpeg-turbo, sdl2-compat,
-  zlib, qt6-base, and the reference's jupiter-3.9/pipewire-jack provider.
-  This is a starting dependency list, not a complete package lock.
+- The exact explicit package list observed with `pacman -Qqe` in the
+  reference build root was:
+
+  ```text
+  base base-devel ceres-solver cmake eigen git glslang hidapi holo-keyring
+  libdrm libglvnd libjpeg-turbo libx11 libxcb libxrandr mesa ninja opencv
+  qt6-base sdl2-compat shaderc vulkan-headers vulkan-icd-loader wayland
+  wayland-protocols
+  ```
+
+  The reference selected the `jupiter-3.9/pipewire-jack` provider; the
+  preparation script explicitly selects that provider from the matching
+  Jupiter repository. Dependencies such as libusb and Python are resolved
+  by pacman. This is an explicit package list, not an exact version lock.
+  The preparation stage records the fully resolved package versions and
+  verifies glibc and gcc-libs against the host. Compiler dependencies
+  specific to xrizer still need to be validated.
+
 - Qt6 was required because the installed OpenCV HighGUI library depended on
   Qt6 libraries that were initially missing.
 - Build as an unprivileged user inside the isolated root. Stage installation
