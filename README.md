@@ -49,7 +49,7 @@ artifacts contain absolute paths. Do not rename those directories.
 A future path migration requires a fresh compatible build, not a rename.
 The default installer and launcher still select upstream-xrizer, and its
 existing Steam launch options remain valid. DriverKit's new physical paths
-and separate log namespace are reserved; source fetching, build-root preparation and Monado staging are implemented, but no runtime is installed.
+and separate log namespace are reserved; source fetching, build-root preparation, Monado staging and isolated deployment are implemented; gameplay is not yet supported.
 
 ED-UP changes Elite game libraries, so separate runtime directories alone
 do not isolate game changes. We must validate a reversible game-side
@@ -118,7 +118,27 @@ DriverKit executables. The source remains pristine; no dependencies or
 features are added, and the upstream-xrizer flags remain unchanged. A
 failed build can be retried with the same build command; Ninja will reuse
 completed objects and the prior pending stage is retained for diagnosis.
-Successful DriverKit staging and hardware operation still need validation.
+A subsequent build with this fix successfully staged the DriverKit runtime on
+the reference machine.
+
+Deploy only the DriverKit native runtime:
+
+```bash
+./install.sh --profile driverkit-edup --deploy
+```
+
+This is a separate privileged operation. It uses the DriverKit-specific
+build root, installs to `/home/steamos-native-vr/runtime/driverkit-edup`,
+checks the root-owned directory, RPATH, manifest, host dependencies and
+executable mode, and sets `cap_sys_nice=ep` only on the protected DriverKit
+service. It includes the reference Ceres/SuiteSparse supplemental libraries
+from that profile's matching build root and validates host linkage.
+It does not copy xrizer, install or enable systemd units, change the default
+OpenXR runtime, or install ED-UP. The unit files unexpectedly produced by
+the fork's staging command are excluded. As with upstream-xrizer, deployment
+refuses an existing target and retains a failed candidate for diagnosis.
+DriverKit deployment and hardware launch still need validation; rollback and
+Elite launching for this profile are not implemented.
 
 Do not run DriverKit's full upstream installation scripts on the host:
 we are preparing our isolated native runtime, not installing its SteamVR
@@ -226,7 +246,7 @@ The corrected installer has passed deployment and an in-game hardware smoke test
 ### Standalone deployment policy
 
 The existing root-owned upstream-xrizer path is
-`/home/steamos-native-vr/runtime/base`. The separate planned path is
+`/home/steamos-native-vr/runtime/base`. The separate DriverKit deployment path is
 `/home/steamos-native-vr/runtime/driverkit-edup`.
 The final deployment must verify the filesystem honors file capabilities
 and that the prefix and all library search paths are root-owned and protected
@@ -237,7 +257,7 @@ Any required host integration (including device permissions) must be
 explicitly documented and separately approved. The old manual installation
 is independent of this project and is not automatically removed.
 Do not run the entire installer as root. The driverkit-edup profile still
-supports only `--dry-run`, `--fetch`, `--prepare` and `--build-monado`; the launcher rejects it before requesting any changes.
+supports only `--dry-run`, `--fetch`, `--prepare`, `--build-monado` and `--deploy`; the launcher rejects it before requesting any changes.
 
 ## Test the launcher with an existing native installation
 
@@ -373,8 +393,9 @@ The existing `--deploy` still refuses to overwrite an active installation.
 - [x] Pin DriverKit v0.6 and implement isolated source fetching and build-root preparation.
 - [x] Hardware-test DriverKit preparation.
 - [x] Implement isolated DriverKit Monado compilation and staging.
-- [ ] Validate DriverKit Monado compilation and staging on SteamOS.
-- [ ] Implement and verify isolated DriverKit deployment and native runtime testing.
+- [x] Validate DriverKit Monado compilation and staging on SteamOS.
+- [x] Implement isolated DriverKit deployment without xrizer.
+- [ ] Validate DriverKit deployment and native runtime testing.
 - [ ] Test passthrough and ED-UP without xrizer.
 - [ ] Document performance, supported SteamOS versions, and known issues for community testing.
 

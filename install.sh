@@ -17,10 +17,10 @@ Usage: ./install.sh [--profile PROFILE] ACTION [--jobs N]
   --prepare   Bootstrap a separate SteamOS build root (requires sudo).
   --build-monado  Compile and stage Monado inside that root (requires sudo to mount).
   --build-xrizer  Compile and stage xrizer, adding Rust/Clang only to the build root.
-  --deploy        Install and verify the standalone root-owned base runtime.
+  --deploy        Install and verify the selected standalone root-owned runtime.
   --rollback      Atomically exchange base and base.known-good on the same SteamOS build.
 
-Default profile: upstream-xrizer. driverkit-edup supports --dry-run, --fetch, --prepare and --build-monado only.
+Default profile: upstream-xrizer. driverkit-edup supports --dry-run, --fetch, --prepare, --build-monado and --deploy only.
 Legacy aliases base and experimental still work.
 USAGE
 }
@@ -50,8 +50,8 @@ if [[ "$action" != --dry-run ]]; then
         upstream-xrizer) ;;
         driverkit-edup)
             case "$action" in
-                --fetch|--prepare|--build-monado) ;;
-                *) die "profile $PROFILE_ID supports only --dry-run, --fetch, --prepare and --build-monado at this stage" ;;
+                --fetch|--prepare|--build-monado|--deploy) ;;
+                *) die "profile $PROFILE_ID supports only --dry-run, --fetch, --prepare, --build-monado and --deploy at this stage" ;;
             esac ;;
         *) die "unsupported profile implementation" ;;
     esac
@@ -61,7 +61,7 @@ if [[ "$action" != --dry-run ]]; then
         --fetch) exec "$root/scripts/fetch-sources.sh" "$PROFILE_ID" ;;
         --build-monado) exec "$root/scripts/build-monado.sh" "$jobs" "$PROFILE_ID" ;;
         --build-xrizer) exec "$root/scripts/build-xrizer.sh" "$jobs" ;;
-        --deploy) exec "$root/scripts/deploy-base.sh" ;;
+        --deploy) exec "$root/scripts/deploy-base.sh" "$PROFILE_ID" ;;
         --rollback) exec /usr/bin/bash "$root/scripts/rollback-base.sh" ;;
         --prepare)
             echo "Preparing a separate root-owned build environment under $BUILD_ROOT_PARENT."
@@ -70,7 +70,7 @@ if [[ "$action" != --dry-run ]]; then
     esac
 fi
 if [[ "$PROFILE_IMPLEMENTATION" == driverkit-edup ]]; then
-    printf 'Profile: %s (DEVELOPMENT, fetch, prepare and build Monado)\nMonado: %s @ %s\nSource: %s\nRelease: %s\nBridge: %s\nPassthrough: %s\nAudio: %s\nTarget: %s\nBuild workspace: build/%s\nBuild roots: %s\nLog namespace: %s\nBuild jobs: %s\nNo changes made.\n' \
+    printf 'Profile: %s (DEVELOPMENT, fetch, prepare, build and deploy Monado)\nMonado: %s @ %s\nSource: %s\nRelease: %s\nBridge: %s\nPassthrough: %s\nAudio: %s\nTarget: %s\nBuild workspace: build/%s\nBuild roots: %s\nLog namespace: %s\nBuild jobs: %s\nNo changes made.\n' \
         "$PROFILE_ID" "$MONADO_VARIANT" "$MONADO_REV" "$MONADO_URL" "$DRIVERKIT_TAG" "$VR_BRIDGE" "$PASSTHROUGH" "$AUDIO" "$INSTALL_PREFIX" "$WORKSPACE_SUBDIR" "$BUILD_ROOT_PARENT" "$LOG_SUBDIR" "${jobs:-$BUILD_JOBS}"
     exit 0
 fi
