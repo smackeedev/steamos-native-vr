@@ -8,7 +8,7 @@ The goal is a reproducible, maintainable VR setup that does not require SteamVR,
 
 The manual base installation and an independently built, standalone base runtime have both launched Elite Dangerous in VR on one Steam Machine running SteamOS 3.9.8 (BUILD_ID 20261208.2). Pinned source fetching, isolated build-root preparation, Monado and xrizer compilation, staging, and the first hardware launch succeeded. The initial standalone deployment required a manual executable-permission repair. A subsequent deployment with the corrected installer passed host linkage, executable permissions, file capability verification, and an in-game hardware smoke test without manual repairs. A known-good copy of the first runtime was retained for rollback.
 
-| Component | `upstream-xrizer` (verified) | `driverkit-edup` (planned) |
+| Component | `upstream-xrizer` (verified) | `driverkit-edup` (development) |
 | --- | --- | --- |
 | Runtime | Native upstream Monado | Native DriverKit-based Monado |
 | Elite bridge | xrizer (OpenVR → OpenXR) | ED-UP native OpenXR |
@@ -39,7 +39,7 @@ can be added without changing the names or files of already tested profiles.
 | Profile | Build workspace (in this repository) | Build root parent (under /home/steamos-native-vr) | Runtime directory (under /home/steamos-native-vr/runtime) |
 | --- | --- | --- | --- |
 | `upstream-xrizer` | `build/base` | `build-roots` | `base` |
-| `driverkit-edup` | `build/driverkit-edup` | `build-roots/driverkit-edup` | `driverkit-edup` (planned) |
+| `driverkit-edup` | `build/driverkit-edup` | `build-roots/driverkit-edup` | `driverkit-edup` (development) |
 
 **Compatibility:** the existing `base` profile name remains an alias for
 `upstream-xrizer`, and `experimental` is an alias for `driverkit-edup`.
@@ -49,7 +49,7 @@ artifacts contain absolute paths. Do not rename those directories.
 A future path migration requires a fresh compatible build, not a rename.
 The default installer and launcher still select upstream-xrizer, and its
 existing Steam launch options remain valid. DriverKit's new physical paths
-and separate log namespace are reserved, not yet installed.
+and separate log namespace are reserved; source fetching and build-root preparation are implemented, but no runtime is installed.
 
 ED-UP changes Elite game libraries, so separate runtime directories alone
 do not isolate game changes. We must validate a reversible game-side
@@ -64,6 +64,36 @@ switching method before enabling DriverKit/ED-UP gameplay.
 ```
 
 No privileges or host modifications are used by these commands.
+
+## Prepare a driverkit-edup development environment
+
+The DriverKit profile pins [PSVR2-DriverKit v0.6](https://github.com/mkooner/PSVR2-DriverKit/releases/tag/v0.6)
+to commit `8052f3ee74dfd5c44450e1ea7c8f036fe59c97a3`.
+The repository includes its Monado source in `monado/`. It is not the same
+source tree as the verified upstream-xrizer profile.
+
+```bash
+./install.sh --profile driverkit-edup --fetch
+./install.sh --profile driverkit-edup --prepare
+```
+
+Fetching uses a pinned release tag and checks the exact commit before
+accepting the checkout at `build/driverkit-edup/sources/driverkit`.
+Preparation creates a separate root at
+`/home/steamos-native-vr/build-roots/driverkit-edup/<SteamOS BUILD_ID>/rootfs`,
+using signed Valve packages, the existing ABI checks and a dedicated package
+cache. Its dependency list follows the pinned release's
+[Arch Linux requirements](https://github.com/mkooner/PSVR2-DriverKit/blob/8052f3ee74dfd5c44450e1ea7c8f036fe59c97a3/install-deps.sh)
+for Monado, without requesting the Rust launcher or optional hand-tracking
+and recoloring stacks. Keep Ceres and the constellation-tracking dependencies
+for PS Sense support. The DriverKit build itself is not yet implemented or
+tested; additional dependencies may be necessary.
+
+Do not run DriverKit's full upstream installation scripts on the host:
+we are preparing our isolated native runtime, not installing its SteamVR
+integration or GUI. These two stages do not modify Elite, the active OpenXR
+runtime, the existing upstream-xrizer installation or its rollback copy.
+Passthrough and ED-UP are later integration tests, not yet supported.
 
 ## Prepare an upstream-xrizer installation
 
@@ -172,7 +202,7 @@ Any required host integration (including device permissions) must be
 explicitly documented and separately approved. The old manual installation
 is independent of this project and is not automatically removed.
 Do not run the entire installer as root. The driverkit-edup profile still
-supports only `--dry-run`; the launcher rejects it before requesting any changes.
+supports only `--dry-run`, `--fetch` and `--prepare`; the launcher rejects it before requesting any changes.
 
 ## Test the launcher with an existing native installation
 
@@ -305,6 +335,8 @@ The existing `--deploy` still refuses to overwrite an active installation.
 - [x] Verify PSVR2 earbud audio and document manual DisplayPort profile selection.
 - [x] Hardware-test opt-in launcher audio switching and restoration.
 - [x] Define named, independently scoped profile configurations.
+- [x] Pin DriverKit v0.6 and implement isolated source fetching and build-root preparation.
+- [ ] Hardware-test DriverKit preparation.
 - [ ] Implement the isolated driverkit-edup build and runtime.
 - [ ] Test passthrough and ED-UP without xrizer.
 - [ ] Document performance, supported SteamOS versions, and known issues for community testing.

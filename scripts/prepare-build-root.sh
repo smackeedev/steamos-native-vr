@@ -60,7 +60,40 @@ verify_abi() {
     done
 }
 
+# Only these fixed locations may be selected by the privileged stage.
+# Never read a user-writable profile configuration for a root-owned path.
+build_root_parent() {
+    case "$1" in
+        upstream-xrizer) printf '%s\n' /home/steamos-native-vr/build-roots ;;
+        driverkit-edup) printf '%s\n' /home/steamos-native-vr/build-roots/driverkit-edup ;;
+        *) die "unsupported build-root profile: $1" ;;
+    esac
+}
+
+dependency_packages() {
+    local profile=$1 release=$2
+    case "$profile" in
+        upstream-xrizer)
+            printf '%s\n' ceres-solver eigen glslang hidapi libdrm libglvnd libjpeg-turbo \
+                libx11 libxcb libxrandr mesa opencv qt6-base sdl2-compat shaderc \
+                vulkan-headers vulkan-icd-loader wayland wayland-protocols \
+                "jupiter-$release/pipewire-jack"
+            ;;
+        driverkit-edup)
+            # DriverKit v0.6 Arch dependencies for native Monado, not its
+            # optional Rust GUI, hand tracking or recoloring features.
+            printf '%s\n' python pkgconf eigen vulkan-headers vulkan-icd-loader \
+                glslang shaderc libusb systemd-libs libjpeg-turbo ceres-solver \
+                suitesparse google-glog gflags jsoncpp libx11 libxcb libxrandr \
+                wayland wayland-protocols libdrm zlib patchelf libcap libglvnd mesa
+            ;;
+        *) die "unsupported dependency profile: $profile" ;;
+    esac
+}
+
 main() {
+    local profile=${1:-upstream-xrizer}
+    (( $# <= 1 )) || die "expected at most one profile"
     ((EUID == 0)) || die "invoke through ./install.sh --prepare"
     [[ "$(uname -m)" == x86_64 ]] || die "only x86_64 SteamOS is supported"
     # shellcheck source=/dev/null
@@ -77,7 +110,8 @@ main() {
     local -a repos
     detect_repositories /etc/pacman.conf "$release"
     local project=/home/steamos-native-vr
-    local parent="$project/build-roots"
+    local parent
+    parent=$(build_root_parent "$profile")
     local build="$parent/$BUILD_ID"
     local rootfs="$build/rootfs"
     local bootstrap="$build/bootstrap"
@@ -88,6 +122,7 @@ main() {
     check_dir /
     check_dir /home
     ensure_dir "$project"
+    ensure_dir "$project/build-roots"
     ensure_dir "$parent"
     exec 9>"$parent/.prepare.lock"
     flock -n 9 || die "another build-root preparation is running"
@@ -138,12 +173,8 @@ main() {
     arch-chroot "$rootfs" pacman-key --init
     arch-chroot "$rootfs" pacman-key --populate archlinux holo
 
-    local -a packages=(
-        ceres-solver eigen glslang hidapi libdrm libglvnd libjpeg-turbo
-        libx11 libxcb libxrandr mesa opencv qt6-base sdl2-compat shaderc
-        vulkan-headers vulkan-icd-loader wayland wayland-protocols
-        "jupiter-$release/pipewire-jack"
-    )
+    local -a packages
+    mapfile -t packages < <(dependency_packages "$profile" "$release")
     # Full upgrade only in the isolated guest, not on the SteamOS host.
     arch-chroot "$rootfs" pacman -Syu --needed --noconfirm "${packages[@]}"
     verify_abi "$rootfs"

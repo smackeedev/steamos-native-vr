@@ -17,15 +17,17 @@ grep -Fq "Profile: driverkit-edup" <<<"$experimental"
 grep -Fxq "Target: /home/steamos-native-vr/runtime/driverkit-edup" <<<"$experimental"
 grep -Fxq "Build workspace: build/driverkit-edup" <<<"$experimental"
 grep -Fxq "Build roots: /home/steamos-native-vr/build-roots/driverkit-edup" <<<"$experimental"
-grep -Fq 'PLANNED, not yet buildable' <<<"$experimental"
+grep -Fq 'DEVELOPMENT, fetch and prepare only' <<<"$experimental"
+grep -Fxq 'Release: v0.6' <<<"$experimental"
+grep -Fq '8052f3ee74dfd5c44450e1ea7c8f036fe59c97a3' <<<"$experimental"
 profiles=$("$root/install.sh" --list-profiles)
 grep -Fq upstream-xrizer <<<"$profiles"
 grep -Fq driverkit-edup <<<"$profiles"
-for action in --fetch --prepare --build-monado --build-xrizer --deploy --rollback; do
+for action in --build-monado --build-xrizer --deploy --rollback; do
     if output=$("$root/install.sh" --profile driverkit-edup "$action" 2>&1); then
-        echo "Planned profile unexpectedly accepted $action" >&2; exit 1
+        echo "Development profile unexpectedly accepted $action" >&2; exit 1
     fi
-    grep -Fq 'only --dry-run is supported' <<<"$output"
+    grep -Fq 'supports only --dry-run, --fetch and --prepare' <<<"$output"
 done
 for args in 'upstream-xrizer' '../bad'; do
     if "$root/install.sh" --profile "$args" >/dev/null 2>&1; then
@@ -44,7 +46,7 @@ named_options=$("$root/scripts/launch-elite.sh" --profile upstream-xrizer --prin
 [[ "$options" == "$named_options" ]]
 [[ "$options" == "$("$root/scripts/launch-elite.sh" --profile base --print-steam-options --prefix "$tmp/runtime" --xrizer-dir "$tmp/xrizer")" ]]
 if output=$("$root/scripts/launch-elite.sh" --profile driverkit-edup --print-steam-options --prefix "$tmp/runtime" --xrizer-dir "$tmp/xrizer" 2>&1); then
-    echo 'Planned profile generated launch options' >&2; exit 1
+    echo 'Development profile generated launch options' >&2; exit 1
 fi
 grep -Fq 'not runnable yet' <<<"$output"
 grep -Fq "VR_OVERRIDE=$tmp/xrizer" <<<"$options"

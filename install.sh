@@ -20,7 +20,7 @@ Usage: ./install.sh [--profile PROFILE] ACTION [--jobs N]
   --deploy        Install and verify the standalone root-owned base runtime.
   --rollback      Atomically exchange base and base.known-good on the same SteamOS build.
 
-Default profile: upstream-xrizer. driverkit-edup is currently plan-only.
+Default profile: upstream-xrizer. driverkit-edup supports --dry-run, --fetch and --prepare only.
 Legacy aliases base and experimental still work.
 USAGE
 }
@@ -46,11 +46,19 @@ if [[ -n "$jobs" && ! "$jobs" =~ ^[1-9][0-9]*$ ]]; then
 fi
 [[ -n "$action" ]] || die "choose --dry-run, --fetch, --prepare, --build-monado, --build-xrizer, --deploy, or --rollback"
 if [[ "$action" != --dry-run ]]; then
-    [[ "$PROFILE_IMPLEMENTATION" == upstream-xrizer ]] || die "profile $PROFILE_ID is planned; only --dry-run is supported"
+    case "$PROFILE_IMPLEMENTATION" in
+        upstream-xrizer) ;;
+        driverkit-edup)
+            case "$action" in
+                --fetch|--prepare) ;;
+                *) die "profile $PROFILE_ID supports only --dry-run, --fetch and --prepare at this stage" ;;
+            esac ;;
+        *) die "unsupported profile implementation" ;;
+    esac
     [[ -z "$jobs" || "$action" == --build-monado || "$action" == --build-xrizer ]] || die "--jobs applies only to --dry-run or a build action"
     ((EUID != 0)) || die "run install.sh as your normal user, not root"
     case "$action" in
-        --fetch) exec "$root/scripts/fetch-sources.sh" ;;
+        --fetch) exec "$root/scripts/fetch-sources.sh" "$PROFILE_ID" ;;
         --build-monado) exec "$root/scripts/build-monado.sh" "$jobs" ;;
         --build-xrizer) exec "$root/scripts/build-xrizer.sh" "$jobs" ;;
         --deploy) exec "$root/scripts/deploy-base.sh" ;;
@@ -58,12 +66,12 @@ if [[ "$action" != --dry-run ]]; then
         --prepare)
             echo "Preparing a separate root-owned build environment under $BUILD_ROOT_PARENT."
             echo "This downloads packages and needs sudo. Your host packages and existing VR runtime will not be replaced."
-            exec sudo /usr/bin/unshare --mount --propagation private /usr/bin/bash "$root/scripts/prepare-build-root.sh" ;;
+            exec sudo /usr/bin/unshare --mount --propagation private /usr/bin/bash "$root/scripts/prepare-build-root.sh" "$PROFILE_ID" ;;
     esac
 fi
-if [[ "$PROFILE_IMPLEMENTATION" == planned ]]; then
-    printf 'Profile: %s (PLANNED, not yet buildable)\nMonado: %s @ %s\nSource: %s\nBridge: %s\nPassthrough: %s\nAudio: %s\nTarget: %s\nBuild workspace: build/%s\nBuild roots: %s\nLog namespace: %s\nNo changes made.\n' \
-        "$PROFILE_ID" "$MONADO_VARIANT" "$MONADO_REV" "$MONADO_URL" "$VR_BRIDGE" "$PASSTHROUGH" "$AUDIO" "$INSTALL_PREFIX" "$WORKSPACE_SUBDIR" "$BUILD_ROOT_PARENT" "$LOG_SUBDIR"
+if [[ "$PROFILE_IMPLEMENTATION" == driverkit-edup ]]; then
+    printf 'Profile: %s (DEVELOPMENT, fetch and prepare only)\nMonado: %s @ %s\nSource: %s\nRelease: %s\nBridge: %s\nPassthrough: %s\nAudio: %s\nTarget: %s\nBuild workspace: build/%s\nBuild roots: %s\nLog namespace: %s\nNo changes made.\n' \
+        "$PROFILE_ID" "$MONADO_VARIANT" "$MONADO_REV" "$MONADO_URL" "$DRIVERKIT_TAG" "$VR_BRIDGE" "$PASSTHROUGH" "$AUDIO" "$INSTALL_PREFIX" "$WORKSPACE_SUBDIR" "$BUILD_ROOT_PARENT" "$LOG_SUBDIR"
     exit 0
 fi
 printf 'Profile: %s (verified on reference hardware; fetch, preparation, compilation, deployment and rollback implemented)\n' "$PROFILE_ID"

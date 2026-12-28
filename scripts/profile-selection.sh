@@ -10,7 +10,7 @@ profile_resolve() {
 profile_list() {
     printf '%s\n' \
         'upstream-xrizer  verified on reference Steam Machine (upstream Monado + xrizer)' \
-        'driverkit-edup   planned (DriverKit Monado + ED-UP)' \
+        'driverkit-edup   development (DriverKit Monado + ED-UP; fetch and prepare only)' \
         'Legacy aliases: base = upstream-xrizer; experimental = driverkit-edup'
 }
 

@@ -47,8 +47,33 @@ if (detect_repositories "$tmp/host.conf" 3.9) >/dev/null 2>&1; then
     echo "Unexpected host repo accepted" >&2; exit 1
 fi
 
-if "$root/install.sh" --profile driverkit-edup --fetch >/dev/null 2>&1; then
-    echo "Experimental fetch unexpectedly accepted" >&2; exit 1
+# Verify an annotated release can be fetched shallowly and a moved
+# release tag cannot silently change a pinned checkout.
+git -C "$tmp/upstream" -c user.name=Test -c user.email=test@example.invalid tag -a v0.6 "$rev" -m release
+fetch_checkout "$tmp/driverkit" "$tmp/upstream" "$rev" v0.6
+[[ "$(git -C "$tmp/driverkit" rev-parse HEAD)" == "$rev" ]]
+fetch_checkout "$tmp/driverkit" "$tmp/upstream" "$rev" v0.6
+git -C "$tmp/upstream" tag -f v0.6 HEAD >/dev/null
+if (fetch_checkout "$tmp/moved" "$tmp/upstream" "$rev" v0.6) >/dev/null 2>&1; then
+    echo "Moved release tag unexpectedly accepted" >&2; exit 1
+fi
+[[ ! -e "$tmp/moved" ]]
+[[ "$(build_root_parent upstream-xrizer)" == /home/steamos-native-vr/build-roots ]]
+[[ "$(build_root_parent driverkit-edup)" == /home/steamos-native-vr/build-roots/driverkit-edup ]]
+if (build_root_parent ../base) >/dev/null 2>&1; then
+    echo "Unexpected root path accepted" >&2; exit 1
+fi
+# Verify the profile-specific dependency selection does not change the
+# tested base package set or request optional DriverKit GUI/HT components.
+base_packages=$(dependency_packages upstream-xrizer 3.9)
+driverkit_packages=$(dependency_packages driverkit-edup 3.9)
+grep -Fxq 'jupiter-3.9/pipewire-jack' <<<"$base_packages"
+grep -Fxq opencv <<<"$base_packages"
+for pkg in ceres-solver eigen suitesparse google-glog gflags libusb; do
+    grep -Fxq "$pkg" <<<"$driverkit_packages"
+done
+if grep -Exq 'rust|opencv|onnxruntime-cpu|qt6-base|sdl2-compat|.*pipewire-jack' <<<"$driverkit_packages"; then
+    echo "Unexpected optional dependency requested" >&2; exit 1
 fi
 if "$root/install.sh" --dry-run --prepare >/dev/null 2>&1; then
     echo "Conflicting actions unexpectedly accepted" >&2; exit 1

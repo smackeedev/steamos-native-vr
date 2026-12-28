@@ -21,7 +21,7 @@ verify_checkout() {
 }
 
 fetch_checkout() (
-    local dest=$1 url=$2 revision=$3 temp=''
+    local dest=$1 url=$2 revision=$3 tag=${4:-} temp=''
     if [[ -e "$dest" || -L "$dest" ]]; then
         [[ ! -L "$dest" ]] || die "refusing symlink: $dest"
         verify_checkout "$dest" "$url" "$revision"
@@ -31,9 +31,19 @@ fetch_checkout() (
     temp=$(mktemp -d "$(dirname -- "$dest")/.checkout.XXXXXXXX")
     trap 'rm -rf -- "$temp"' EXIT
     printf 'Fetching %s @ %s\n' "$url" "$revision"
-    git clone --no-checkout -- "$url" "$temp/source"
-    if ! git -C "$temp/source" cat-file -e "$revision^{commit}" 2>/dev/null; then
-        git -C "$temp/source" fetch origin "$revision"
+    if [[ -n "$tag" ]]; then
+        # Fetch a single release and verify its peeled commit before checkout.
+        git check-ref-format "refs/tags/$tag" || die "invalid release tag"
+        git init -q "$temp/source"
+        git -C "$temp/source" remote add origin "$url"
+        git -C "$temp/source" fetch --depth 1 --no-tags origin "refs/tags/$tag"
+        [[ "$(git -C "$temp/source" rev-parse 'FETCH_HEAD^{commit}')" == "$revision" ]] ||
+            die "release tag $tag no longer matches pinned revision $revision"
+    else
+        git clone --no-checkout -- "$url" "$temp/source"
+        if ! git -C "$temp/source" cat-file -e "$revision^{commit}" 2>/dev/null; then
+            git -C "$temp/source" fetch origin "$revision"
+        fi
     fi
     git -C "$temp/source" checkout --detach "$revision"
     git -C "$temp/source" submodule update --init --recursive
@@ -47,16 +57,26 @@ main() {
     ((EUID != 0)) || die "run source fetching as your normal user"
     command -v git >/dev/null || die "git is required"
     command -v flock >/dev/null || die "flock is required"
-    local root work
+    local root work profile=${1:-upstream-xrizer}
     root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
     # shellcheck source=/dev/null
-    source "$root/profiles/upstream-xrizer.conf"
+    source "$root/scripts/profile-selection.sh"
+    profile_select "$root" "$profile" || die "unknown profile: $profile"
     work="$root/build/$WORKSPACE_SUBDIR/sources"
     mkdir -p -- "$work"
     exec 9>"$work/.fetch.lock"
     flock -n 9 || die "another source fetch is running"
-    fetch_checkout "$work/monado" "$MONADO_URL" "$MONADO_REV"
-    fetch_checkout "$work/xrizer" "$XRIZER_URL" "$XRIZER_REV"
+    case "$PROFILE_IMPLEMENTATION" in
+        upstream-xrizer)
+            fetch_checkout "$work/monado" "$MONADO_URL" "$MONADO_REV"
+            fetch_checkout "$work/xrizer" "$XRIZER_URL" "$XRIZER_REV"
+            ;;
+        driverkit-edup)
+            fetch_checkout "$work/driverkit" "$MONADO_URL" "$MONADO_REV" "$DRIVERKIT_TAG"
+            [[ -f "$work/driverkit/monado/CMakeLists.txt" ]] || die "bundled Monado source not found"
+            ;;
+        *) die "unsupported profile implementation" ;;
+    esac
     printf 'Pinned sources ready in %s\n' "$work"
 }
 
