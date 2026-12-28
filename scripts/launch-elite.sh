@@ -13,14 +13,15 @@ audio_profile_name=''
 usage() {
     cat <<'USAGE'
 Usage: ./scripts/launch-elite.sh [--prefix PATH] [--mode INDEX] [--render-scale PERCENT]
-                          [--headset-audio CARD PROFILE]
+                          [--headset-audio auto | --headset-audio CARD PROFILE]
        ./scripts/launch-elite.sh --print-steam-options --prefix PATH --xrizer-dir PATH
 
 The Steam launch options must already be configured before launching.
 --prefix points to the installed native Monado runtime.
 --mode is the driver display mode index, not a refresh rate.
---headset-audio selects an explicit HDMI/DisplayPort stereo card profile for
-  this session and restores the prior audio profile and default sink on exit.
+--headset-audio auto detects the available PS VR2 DisplayPort stereo port.
+--headset-audio CARD PROFILE selects a specific HDMI/DisplayPort stereo profile.
+Both modes restore the prior audio profile and default sink on exit.
 This script starts its own Monado and refuses to stop or reuse another service.
 USAGE
 }
@@ -37,8 +38,13 @@ while (($#)); do
             esac
             shift 2 ;;
         --headset-audio)
-            (($# >= 3)) || die "$1 requires CARD and PROFILE"
-            audio_card=$2; audio_profile_name=$3; shift 3 ;;
+            (($# >= 2)) || die "$1 requires auto or CARD PROFILE"
+            if [[ "$2" == auto ]]; then
+                audio_card=auto; audio_profile_name=''; shift 2
+            else
+                (($# >= 3)) || die "$1 requires CARD and PROFILE"
+                audio_card=$2; audio_profile_name=$3; shift 3
+            fi ;;
         --print-steam-options) print_options=1; shift ;;
         -h|--help) usage; exit 0 ;;
         *) die "unknown option: $1" ;;
