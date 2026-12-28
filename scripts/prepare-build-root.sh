@@ -76,7 +76,7 @@ main() {
 
     local -a repos
     detect_repositories /etc/pacman.conf "$release"
-    local project=/var/lib/steamos-native-vr
+    local project=/home/steamos-native-vr
     local parent="$project/build-roots"
     local build="$parent/$BUILD_ID"
     local rootfs="$build/rootfs"
@@ -86,8 +86,7 @@ main() {
     local marker="$build/ready"
 
     check_dir /
-    check_dir /var
-    check_dir /var/lib
+    check_dir /home
     ensure_dir "$project"
     ensure_dir "$parent"
     exec 9>"$parent/.prepare.lock"
@@ -108,6 +107,14 @@ main() {
         printf 'Build root already verified: %s\n' "$rootfs"
         return
     fi
+
+    # SteamOS may have only a few hundred MiB available on /var. Keep
+    # the multi-gigabyte build root and package cache on the home volume.
+    local available_kib
+    available_kib=$(df -Pk -- "$parent" | awk 'NR == 2 {print $4}')
+    [[ "$available_kib" =~ ^[0-9]+$ ]] || die "unable to determine available build volume space"
+    ((available_kib >= 10 * 1024 * 1024)) ||
+        die "at least 10 GiB of free build-volume space is required at $parent"
 
     ensure_dir "$build"
     ensure_dir "$rootfs"

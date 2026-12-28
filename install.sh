@@ -42,7 +42,7 @@ if [[ "$action" != --dry-run ]]; then
     case "$action" in
         --fetch) exec "$root/scripts/fetch-sources.sh" ;;
         --prepare)
-            echo "Preparing a separate root-owned build environment under /var/lib/steamos-native-vr/build-roots."
+            echo "Preparing a separate root-owned build environment under /home/steamos-native-vr/build-roots."
             echo "This downloads packages and needs sudo. Your host packages and existing VR runtime will not be replaced."
             exec sudo /usr/bin/unshare --mount --propagation private /usr/bin/bash "$root/scripts/prepare-build-root.sh" ;;
     esac

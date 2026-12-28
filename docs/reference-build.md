@@ -43,7 +43,11 @@ Monado binary built against compatible SteamOS packages did acquire it.
 - The reference used `pacstrap` and `arch-chroot` with an isolated package
   database and keyring. Do not disable signature checks. The build root
   ownership and mount points matter; root-owned directories avoid the unsafe
-  path transition warnings seen during early bootstrap testing.
+  path transition warnings seen during early bootstrap testing. The first
+  automated bootstrap filled the 230 MiB /var partition during package
+  downloads. Create subsequent build roots under the root-owned
+  /home/steamos-native-vr/build-roots directory on the larger home volume.
+  The final runtime location remains a separate deployment decision.
 - The exact explicit package list observed with `pacman -Qqe` in the
   reference build root was:
 

@@ -53,12 +53,12 @@ The first command clones the exact pinned Monado and xrizer revisions into
 to overwrite a checkout with local changes or a different revision.
 
 The second requests sudo to create an isolated, root-owned build root at
-`/var/lib/steamos-native-vr/build-roots/<SteamOS BUILD_ID>/rootfs`.
+`/home/steamos-native-vr/build-roots/<SteamOS BUILD_ID>/rootfs`.
 It downloads signed packages from Valve's repositories for the installed
 SteamOS version, using a separate keyring and package database. It checks
 the installed glibc and gcc-libs versions against the host before marking
 the build root ready. All package installation and upgrades take place
-in the new root, not on the host. Several gigabytes of storage may be needed.
+in the new root, not on the host. The build root uses the home volume because SteamOS may allocate only a few hundred MiB to /var. The preparation script checks for at least 10 GiB of free space before a fresh bootstrap. The new directory is root-owned and must not be under a user-writable parent.
 A failed or mismatched build root is retained for inspection rather than
 deleted or silently reused. The existing `/var/lib/monado-native` runtime
 is not changed.
