@@ -66,8 +66,8 @@ Monado binary built against compatible SteamOS packages did acquire it.
   by pacman. This is an explicit package list, not an exact version lock.
   The preparation stage records the fully resolved package versions and
   verifies glibc and gcc-libs against the host. Compiler dependencies
-  specific to xrizer are added only when building xrizer (Rust and Clang);
-  that stage still awaits a host build test.
+  specific to xrizer are added only when building xrizer (Rust and Clang).
+  Both automated compilation stages completed on the reference Steam Machine.
 
 - Qt6 was required because the installed OpenCV HighGUI library depended on
   Qt6 libraries that were initially missing.

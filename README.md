@@ -6,7 +6,7 @@ The goal is a reproducible, maintainable VR setup that does not require SteamVR,
 
 ## Status
 
-The manual base installation has been demonstrated on one Steam Machine. The repository launcher has also been smoke-tested successfully on that Steam Machine using the existing native Monado installation. Pinned source checkout and isolated build-root preparation have succeeded on the reference Steam Machine. The Monado compilation and staging stage also completed successfully. Independent xrizer compilation and staging are now implemented but still require a SteamOS build test. Runtime deployment is not yet implemented.
+The manual base installation has been demonstrated on one Steam Machine. The repository launcher has also been smoke-tested successfully on that Steam Machine using the existing native Monado installation. Pinned source checkout and isolated build-root preparation have succeeded on the reference Steam Machine. The Monado compilation and staging stage also completed successfully. Independent xrizer compilation and staging also completed successfully on the reference machine. The installer now implements standalone runtime deployment and host linkage validation; deployment and hardware launch still require testing.
 
 | Component | Base | Experimental (planned) |
 | --- | --- | --- |
@@ -99,7 +99,39 @@ It contains the actual Linux vrclient library rather than a symlink pointing
 into the build root, a version file, and the generated runtime manifest.
 The manifest is not installed globally.
 
-These commands are development milestones, not a complete VR installation.
+Once both build stages succeed, deploy the protected base runtime:
+
+```bash
+./install.sh --profile base --deploy
+```
+
+This installs into `/home/steamos-native-vr/runtime/base`, including the
+staged xrizer bridge at `runtime/base/xrizer` and the supplemental libraries
+identified in the manual reference build. The privileged deployment refuses
+an existing target, unsafe directory ownership, escaping symlinks and
+missing dependencies. It validates the service's RPATH, manifest and
+host linkage before granting `cap_sys_nice=ep` to the protected executable.
+A failed candidate is retained for diagnosis without intentionally retaining
+the file capability. No default SteamOS runtime or host packages are changed.
+
+After a successful deploy, generate Elite's per-game Steam launch options:
+
+```bash
+./scripts/launch-elite.sh --print-steam-options \
+  --prefix /home/steamos-native-vr/runtime/base \
+  --xrizer-dir /home/steamos-native-vr/runtime/base/xrizer
+```
+
+Save your previous launch options for rollback, paste the new line into
+Elite Dangerous's Steam properties, and turn on the headset. Exit any other
+VR application or Monado service, then launch:
+
+```bash
+./scripts/launch-elite.sh
+```
+
+This new path is untested in gameplay until the hardware smoke test passes.
+Keep the existing manual installation untouched until that test succeeds.
 
 ### Standalone deployment policy
 
@@ -148,13 +180,15 @@ The reference profile requests display mode index 2 (89.91 Hz on this particular
 - [x] Implement Monado compilation and staging.
 - [x] Validate the Monado build stage on SteamOS.
 - [x] Implement independent xrizer compilation and staging.
-- [ ] Validate the xrizer build stage on SteamOS.
+- [x] Validate the xrizer build stage on SteamOS.
+- [x] Implement protected standalone base deployment.
+- [ ] Validate deployment, host linkage and hardware launch on SteamOS.
 - [ ] Validate a fresh side-by-side base install and safe upgrade/rollback.
 - [ ] Enable PSVR2 earbud audio and document the validated steps.
 - [ ] Implement an isolated experimental DriverKit profile.
 - [ ] Test passthrough and ED-UP without xrizer.
 - [ ] Document performance, supported SteamOS versions, and known issues for community testing.
 
-See [the reference configuration](docs/reference-build.md) for the original build findings and safety constraints. Run `bash tests/smoke.sh` and `bash tests/preparation.sh` for the non-hardware checks.
+See [the reference configuration](docs/reference-build.md) for the original build findings and safety constraints. Run `bash tests/smoke.sh`, `bash tests/preparation.sh` and `bash tests/deployment.sh` for the non-hardware checks.
 
 The project scripts are MIT-licensed. Upstream components retain their respective licenses. This is an independent project, not affiliated with Valve, Sony, Frontier or the upstream projects.
