@@ -13,9 +13,10 @@ Usage: ./install.sh [--profile base|experimental] ACTION [--jobs N]
   --dry-run   Print the proposed configuration without making changes.
   --fetch     Fetch exact upstream source revisions (no sudo).
   --prepare   Bootstrap a separate SteamOS build root (requires sudo).
+  --build-monado  Compile and stage Monado inside that root (requires sudo to mount).
 
-Compilation and runtime deployment are not implemented yet.
-Only the base profile supports --fetch and --prepare.
+xrizer compilation and runtime deployment are not implemented yet.
+Only the base profile supports build actions.
 USAGE
 }
 die() { printf 'Error: %s\n' "$*" >&2; exit 2; }
@@ -23,7 +24,7 @@ while (($#)); do
     case "$1" in
         --profile) (($# >= 2)) || die "--profile requires a value"; profile=$2; shift 2 ;;
         --jobs) (($# >= 2)) || die "--jobs requires a value"; jobs=$2; shift 2 ;;
-        --dry-run|--fetch|--prepare)
+        --dry-run|--fetch|--prepare|--build-monado)
             [[ -z "$action" ]] || die "choose exactly one action"
             action=$1; shift ;;
         -h|--help) usage; exit 0 ;;
@@ -34,13 +35,14 @@ case "$profile" in base|experimental) ;; *) die "unknown profile: $profile" ;; e
 if [[ -n "$jobs" && ! "$jobs" =~ ^[1-9][0-9]*$ ]]; then
     die "--jobs must be a positive integer"
 fi
-[[ -n "$action" ]] || die "choose --dry-run, --fetch, or --prepare"
+[[ -n "$action" ]] || die "choose --dry-run, --fetch, --prepare, or --build-monado"
 if [[ "$action" != --dry-run ]]; then
     [[ "$profile" == base ]] || die "the experimental profile is not implemented"
-    [[ -z "$jobs" ]] || die "--jobs currently applies only to --dry-run"
+    [[ -z "$jobs" || "$action" == --build-monado ]] || die "--jobs applies only to --dry-run or --build-monado"
     ((EUID != 0)) || die "run install.sh as your normal user, not root"
     case "$action" in
         --fetch) exec "$root/scripts/fetch-sources.sh" ;;
+        --build-monado) exec "$root/scripts/build-monado.sh" "$jobs" ;;
         --prepare)
             echo "Preparing a separate root-owned build environment under /home/steamos-native-vr/build-roots."
             echo "This downloads packages and needs sudo. Your host packages and existing VR runtime will not be replaced."
@@ -54,7 +56,7 @@ if [[ "$profile" == experimental ]]; then
         "$MONADO_VARIANT" "$VR_BRIDGE" "$PASSTHROUGH" "$AUDIO" "$INSTALL_PREFIX"
     exit 0
 fi
-printf 'Profile: base (reference configuration; fetch and build-root stages implemented)\n'
+printf 'Profile: base (reference configuration; fetch, preparation and Monado build stages implemented)\n'
 printf 'Monado: %s @ %s\nBridge: %s @ %s\nPassthrough: %s\nAudio: %s\nTarget: %s\n' \
     "$MONADO_VARIANT" "$MONADO_REV" "$VR_BRIDGE" "$XRIZER_REV" "$PASSTHROUGH" "$AUDIO" "$INSTALL_PREFIX"
 printf 'Build jobs: %s\nDisplay mode index: %s (89.91 Hz on reference hardware)\nRender scale: %s%%\nCompute: %s\n' \
@@ -63,7 +65,8 @@ cat <<'PLAN'
 Planned stages:
   1. Fetch pinned upstream sources (--fetch).
   2. Detect SteamOS and bootstrap an isolated compatible build root (--prepare).
-  3. Build pinned Monado and xrizer sources (planned).
+  3. Compile and stage pinned Monado (--build-monado).
+     Compile pinned xrizer (planned).
   4. Stage native runtime and required supplemental libraries.
   5. Verify host linkage, ownership and runtime manifest; deploy separately.
   6. Apply CAP_SYS_NICE to the verified root-owned service and test OpenXR.

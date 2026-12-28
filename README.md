@@ -6,7 +6,7 @@ The goal is a reproducible, maintainable VR setup that does not require SteamVR,
 
 ## Status
 
-The manual base installation has been demonstrated on one Steam Machine. The repository launcher has also been smoke-tested successfully on that Steam Machine using the existing native Monado installation. The automated installer now supports pinned source fetching and isolated build-root preparation. These stages still need a Steam Machine smoke test; compilation and deployment are **not yet implemented**.
+The manual base installation has been demonstrated on one Steam Machine. The repository launcher has also been smoke-tested successfully on that Steam Machine using the existing native Monado installation. Pinned source checkout and isolated build-root preparation have succeeded on the reference Steam Machine. The installer now also implements Monado compilation and staging; that stage still needs a hardware-host build test. xrizer compilation and runtime deployment are not yet implemented.
 
 | Component | Base | Experimental (planned) |
 | --- | --- | --- |
@@ -63,7 +63,23 @@ A failed or mismatched build root is retained for inspection rather than
 deleted or silently reused. The existing `/var/lib/monado-native` runtime
 is not changed.
 
-These two commands are development milestones, not a complete VR installation.
+After the fetch and preparation stages succeed:
+
+```bash
+./install.sh --profile base --build-monado --jobs 6
+```
+
+This uses sudo only for mounting the prepared root and workspace. CMake
+configuration, compilation and staging run with the invoking user's numeric
+UID/GID inside that root. The result is staged in
+`build/base/by-os/<SteamOS BUILD_ID>/monado/stage/` with the intended
+runtime path nested beneath it. The build log is saved alongside it.
+No runtime is deployed, and no scheduler capabilities are granted.
+A failed build and a previously completed stage are preserved rather than
+silently overwritten. Do not use this stage to build untrusted source code:
+a chroot is an environment for compatibility, not a security sandbox.
+
+These commands are development milestones, not a complete VR installation.
 
 ### Standalone deployment policy
 
@@ -108,8 +124,10 @@ The reference profile requests display mode index 2 (89.91 Hz on this particular
 - [x] Preserve known-good revisions and configuration.
 - [x] Smoke-test the repository launcher on physical hardware.
 - [x] Implement pinned source fetching and isolated build-root preparation.
-- [ ] Smoke-test source fetching and root preparation on SteamOS.
-- [ ] Automate Monado and xrizer compilation.
+- [x] Smoke-test source fetching and root preparation on SteamOS.
+- [x] Implement Monado compilation and staging.
+- [ ] Validate the Monado build stage on SteamOS.
+- [ ] Automate xrizer compilation.
 - [ ] Validate a fresh side-by-side base install and safe upgrade/rollback.
 - [ ] Enable PSVR2 earbud audio and document the validated steps.
 - [ ] Implement an isolated experimental DriverKit profile.
