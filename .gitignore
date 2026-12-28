@@ -1,0 +1,19 @@
+# Build roots, source checkouts and staged artifacts
+/build/
+/rootfs/
+/stage/
+/install/
+/work/
+/.cache/
+/.local/
+*.log
+*.pid
+*.sock
+*.fifo
+CMakeCache.txt
+CMakeFiles/
+# Machine-specific settings and local diagnostics
+.env
+.env.local
+/config.local.sh
+/diagnostics/
