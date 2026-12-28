@@ -6,7 +6,7 @@ The goal is a reproducible, maintainable VR setup that does not require SteamVR,
 
 ## Status
 
-The manual base installation has been demonstrated on one Steam Machine. The repository launcher has also been smoke-tested successfully on that Steam Machine using the existing native Monado installation. Pinned source checkout and isolated build-root preparation have succeeded on the reference Steam Machine. The Monado compilation and staging stage also completed successfully. Independent xrizer compilation and staging also completed successfully on the reference machine. The installer now implements standalone runtime deployment and host linkage validation; deployment and hardware launch still require testing.
+The manual base installation and an independently built, standalone base runtime have both launched Elite Dangerous in VR on one Steam Machine running SteamOS 3.9.8 (BUILD_ID 20261208.2). Pinned source fetching, isolated build-root preparation, Monado and xrizer compilation, staging, and the first hardware launch succeeded. The initial standalone deployment required a manual executable-permission repair; the deployment script has since been corrected, but a fresh deployment with that correction still needs validation.
 
 | Component | Base | Experimental (planned) |
 | --- | --- | --- |
@@ -14,7 +14,7 @@ The manual base installation has been demonstrated on one Steam Machine. The rep
 | Elite bridge | xrizer (OpenVR → OpenXR) | ED-UP native OpenXR |
 | PSVR2 passthrough | Not configured | Investigate DriverKit support |
 | Headset audio | Not configured | Reuse validated base audio setup |
-| Installation | Manual reference build verified | Not yet verified |
+| Installation | Standalone hardware launch verified; corrected deployment pending retest | Not yet verified |
 
 Base runtime path:
 
@@ -130,8 +130,7 @@ VR application or Monado service, then launch:
 ./scripts/launch-elite.sh
 ```
 
-This new path is untested in gameplay until the hardware smoke test passes.
-Keep the existing manual installation untouched until that test succeeds.
+The first hardware smoke test of this standalone path succeeded after a manual executable-permission repair. Keep the existing manual installation available for rollback until a fresh deployment with the corrected installer has passed testing.
 
 ### Standalone deployment policy
 
@@ -171,6 +170,10 @@ If the compositor initializes with REALTIME Vulkan queue priority, the launcher 
 
 The reference profile requests display mode index 2 (89.91 Hz on this particular system) and render scale 130%. Other hardware may require a different mode. Use `--mode INDEX` and `--render-scale PERCENT` to override these settings. If you already use a different working mode or render scale, pass that value explicitly.
 
+## Known issues under investigation
+
+- During the first standalone gameplay test, returning to the ship after walking on foot in Odyssey caused severe VR lag. The cause has not been established. [xrizer issue #389](https://github.com/Supreeeme/xrizer/issues/389) describes a potentially related OpenXR session-state problem on ship/on-foot transitions (different reported symptoms); this is not a confirmed diagnosis.
+
 ## Roadmap
 
 - [x] Preserve known-good revisions and configuration.
@@ -182,7 +185,8 @@ The reference profile requests display mode index 2 (89.91 Hz on this particular
 - [x] Implement independent xrizer compilation and staging.
 - [x] Validate the xrizer build stage on SteamOS.
 - [x] Implement protected standalone base deployment.
-- [ ] Validate deployment, host linkage and hardware launch on SteamOS.
+- [x] Launch Elite in VR with the independently built standalone runtime on SteamOS (initial deployment required a manual executable-permission repair).
+- [ ] Retest deployment and host linkage with the corrected installer.
 - [ ] Validate a fresh side-by-side base install and safe upgrade/rollback.
 - [ ] Enable PSVR2 earbud audio and document the validated steps.
 - [ ] Implement an isolated experimental DriverKit profile.
