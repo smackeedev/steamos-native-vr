@@ -20,7 +20,7 @@ Usage: ./install.sh [--profile PROFILE] ACTION [--jobs N]
   --deploy        Install and verify the standalone root-owned base runtime.
   --rollback      Atomically exchange base and base.known-good on the same SteamOS build.
 
-Default profile: upstream-xrizer. driverkit-edup supports --dry-run, --fetch and --prepare only.
+Default profile: upstream-xrizer. driverkit-edup supports --dry-run, --fetch, --prepare and --build-monado only.
 Legacy aliases base and experimental still work.
 USAGE
 }
@@ -50,8 +50,8 @@ if [[ "$action" != --dry-run ]]; then
         upstream-xrizer) ;;
         driverkit-edup)
             case "$action" in
-                --fetch|--prepare) ;;
-                *) die "profile $PROFILE_ID supports only --dry-run, --fetch and --prepare at this stage" ;;
+                --fetch|--prepare|--build-monado) ;;
+                *) die "profile $PROFILE_ID supports only --dry-run, --fetch, --prepare and --build-monado at this stage" ;;
             esac ;;
         *) die "unsupported profile implementation" ;;
     esac
@@ -59,7 +59,7 @@ if [[ "$action" != --dry-run ]]; then
     ((EUID != 0)) || die "run install.sh as your normal user, not root"
     case "$action" in
         --fetch) exec "$root/scripts/fetch-sources.sh" "$PROFILE_ID" ;;
-        --build-monado) exec "$root/scripts/build-monado.sh" "$jobs" ;;
+        --build-monado) exec "$root/scripts/build-monado.sh" "$jobs" "$PROFILE_ID" ;;
         --build-xrizer) exec "$root/scripts/build-xrizer.sh" "$jobs" ;;
         --deploy) exec "$root/scripts/deploy-base.sh" ;;
         --rollback) exec /usr/bin/bash "$root/scripts/rollback-base.sh" ;;
@@ -70,8 +70,8 @@ if [[ "$action" != --dry-run ]]; then
     esac
 fi
 if [[ "$PROFILE_IMPLEMENTATION" == driverkit-edup ]]; then
-    printf 'Profile: %s (DEVELOPMENT, fetch and prepare only)\nMonado: %s @ %s\nSource: %s\nRelease: %s\nBridge: %s\nPassthrough: %s\nAudio: %s\nTarget: %s\nBuild workspace: build/%s\nBuild roots: %s\nLog namespace: %s\nNo changes made.\n' \
-        "$PROFILE_ID" "$MONADO_VARIANT" "$MONADO_REV" "$MONADO_URL" "$DRIVERKIT_TAG" "$VR_BRIDGE" "$PASSTHROUGH" "$AUDIO" "$INSTALL_PREFIX" "$WORKSPACE_SUBDIR" "$BUILD_ROOT_PARENT" "$LOG_SUBDIR"
+    printf 'Profile: %s (DEVELOPMENT, fetch, prepare and build Monado)\nMonado: %s @ %s\nSource: %s\nRelease: %s\nBridge: %s\nPassthrough: %s\nAudio: %s\nTarget: %s\nBuild workspace: build/%s\nBuild roots: %s\nLog namespace: %s\nBuild jobs: %s\nNo changes made.\n' \
+        "$PROFILE_ID" "$MONADO_VARIANT" "$MONADO_REV" "$MONADO_URL" "$DRIVERKIT_TAG" "$VR_BRIDGE" "$PASSTHROUGH" "$AUDIO" "$INSTALL_PREFIX" "$WORKSPACE_SUBDIR" "$BUILD_ROOT_PARENT" "$LOG_SUBDIR" "${jobs:-$BUILD_JOBS}"
     exit 0
 fi
 printf 'Profile: %s (verified on reference hardware; fetch, preparation, compilation, deployment and rollback implemented)\n' "$PROFILE_ID"

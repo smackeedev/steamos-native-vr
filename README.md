@@ -49,7 +49,7 @@ artifacts contain absolute paths. Do not rename those directories.
 A future path migration requires a fresh compatible build, not a rename.
 The default installer and launcher still select upstream-xrizer, and its
 existing Steam launch options remain valid. DriverKit's new physical paths
-and separate log namespace are reserved; source fetching and build-root preparation are implemented, but no runtime is installed.
+and separate log namespace are reserved; source fetching, build-root preparation and Monado staging are implemented, but no runtime is installed.
 
 ED-UP changes Elite game libraries, so separate runtime directories alone
 do not isolate game changes. We must validate a reversible game-side
@@ -86,14 +86,40 @@ cache. Its dependency list follows the pinned release's
 [Arch Linux requirements](https://github.com/mkooner/PSVR2-DriverKit/blob/8052f3ee74dfd5c44450e1ea7c8f036fe59c97a3/install-deps.sh)
 for Monado, without requesting the Rust launcher or optional hand-tracking
 and recoloring stacks. Keep Ceres and the constellation-tracking dependencies
-for PS Sense support. The DriverKit build itself is not yet implemented or
-tested; additional dependencies may be necessary.
+for PS Sense support. Preparation completed on the reference machine.
+
+After fetch and preparation, compile and stage the DriverKit fork:
+
+```bash
+./install.sh --profile driverkit-edup --build-monado --jobs 6
+```
+
+As with upstream-xrizer, mounting requires sudo; CMake, Ninja and staging
+run as the invoking user within the profile's own build root. The build uses
+the bundled `monado/` source and the pinned release's
+[build configuration](https://github.com/mkooner/PSVR2-DriverKit/blob/8052f3ee74dfd5c44450e1ea7c8f036fe59c97a3/build-driver.sh)
+without optional hand tracking or camera recoloring. It keeps PSVR2 and PS
+Sense, full Ceres/constellation tracking, Vulkan, Wayland direct mode and
+OpenXR overlays. It uses Release mode and a standalone OpenXR-only runtime
+rather than DriverKit's full SteamVR and GUI bundle. SLAM, OpenCV and ONNX
+Runtime are deliberately disabled as in DriverKit's no-hand-tracking build.
+
+Staging lands in `build/driverkit-edup/by-os/<SteamOS BUILD_ID>/monado/stage/`,
+with the final path `/home/steamos-native-vr/runtime/driverkit-edup` nested
+inside. The build log is saved alongside the stage as `build.log`. The
+installer verifies the required CMake switches, executable and runtime
+manifest; no host runtime is deployed or selected. The new build has not
+yet been tested on hardware; additional dependencies may be necessary.
 
 Do not run DriverKit's full upstream installation scripts on the host:
 we are preparing our isolated native runtime, not installing its SteamVR
-integration or GUI. These two stages do not modify Elite, the active OpenXR
+integration or GUI. These stages do not modify Elite, the active OpenXR
 runtime, the existing upstream-xrizer installation or its rollback copy.
-Passthrough and ED-UP are later integration tests, not yet supported.
+Passthrough and ED-UP are later integration tests, not yet supported. Note
+that the pinned release's [passthrough documentation](https://github.com/mkooner/PSVR2-DriverKit/blob/8052f3ee74dfd5c44450e1ea7c8f036fe59c97a3/docs/psvr2-passthrough.md)
+requires WayVR on Linux for the headset function button; the camera feature
+is off by default. Do not assume that building Monado alone enables that
+button or Windows OpenXR access.
 
 ## Prepare an upstream-xrizer installation
 
@@ -202,7 +228,7 @@ Any required host integration (including device permissions) must be
 explicitly documented and separately approved. The old manual installation
 is independent of this project and is not automatically removed.
 Do not run the entire installer as root. The driverkit-edup profile still
-supports only `--dry-run`, `--fetch` and `--prepare`; the launcher rejects it before requesting any changes.
+supports only `--dry-run`, `--fetch`, `--prepare` and `--build-monado`; the launcher rejects it before requesting any changes.
 
 ## Test the launcher with an existing native installation
 
@@ -336,8 +362,10 @@ The existing `--deploy` still refuses to overwrite an active installation.
 - [x] Hardware-test opt-in launcher audio switching and restoration.
 - [x] Define named, independently scoped profile configurations.
 - [x] Pin DriverKit v0.6 and implement isolated source fetching and build-root preparation.
-- [ ] Hardware-test DriverKit preparation.
-- [ ] Implement the isolated driverkit-edup build and runtime.
+- [x] Hardware-test DriverKit preparation.
+- [x] Implement isolated DriverKit Monado compilation and staging.
+- [ ] Validate DriverKit Monado compilation and staging on SteamOS.
+- [ ] Implement and verify isolated DriverKit deployment and native runtime testing.
 - [ ] Test passthrough and ED-UP without xrizer.
 - [ ] Document performance, supported SteamOS versions, and known issues for community testing.
 

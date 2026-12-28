@@ -17,17 +17,19 @@ grep -Fq "Profile: driverkit-edup" <<<"$experimental"
 grep -Fxq "Target: /home/steamos-native-vr/runtime/driverkit-edup" <<<"$experimental"
 grep -Fxq "Build workspace: build/driverkit-edup" <<<"$experimental"
 grep -Fxq "Build roots: /home/steamos-native-vr/build-roots/driverkit-edup" <<<"$experimental"
-grep -Fq 'DEVELOPMENT, fetch and prepare only' <<<"$experimental"
+grep -Fq 'DEVELOPMENT, fetch, prepare and build Monado' <<<"$experimental"
 grep -Fxq 'Release: v0.6' <<<"$experimental"
+grep -Fxq 'Build jobs: 6' <<<"$experimental"
+grep -Fxq 'Build jobs: 3' <<<"$("$root/install.sh" --profile driverkit-edup --dry-run --jobs 3)"
 grep -Fq '8052f3ee74dfd5c44450e1ea7c8f036fe59c97a3' <<<"$experimental"
 profiles=$("$root/install.sh" --list-profiles)
 grep -Fq upstream-xrizer <<<"$profiles"
 grep -Fq driverkit-edup <<<"$profiles"
-for action in --build-monado --build-xrizer --deploy --rollback; do
+for action in --build-xrizer --deploy --rollback; do
     if output=$("$root/install.sh" --profile driverkit-edup "$action" 2>&1); then
         echo "Development profile unexpectedly accepted $action" >&2; exit 1
     fi
-    grep -Fq 'supports only --dry-run, --fetch and --prepare' <<<"$output"
+    grep -Fq 'supports only --dry-run, --fetch, --prepare and --build-monado' <<<"$output"
 done
 for args in 'upstream-xrizer' '../bad'; do
     if "$root/install.sh" --profile "$args" >/dev/null 2>&1; then
