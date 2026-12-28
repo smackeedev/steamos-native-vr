@@ -8,14 +8,19 @@ source "$root/profiles/base.conf"
 prefix=$INSTALL_PREFIX
 xrizer_dir=''
 print_options=0
+audio_card=''
+audio_profile_name=''
 usage() {
     cat <<'USAGE'
 Usage: ./scripts/launch-elite.sh [--prefix PATH] [--mode INDEX] [--render-scale PERCENT]
+                          [--headset-audio CARD PROFILE]
        ./scripts/launch-elite.sh --print-steam-options --prefix PATH --xrizer-dir PATH
 
 The Steam launch options must already be configured before launching.
 --prefix points to the installed native Monado runtime.
 --mode is the driver display mode index, not a refresh rate.
+--headset-audio selects an explicit HDMI/DisplayPort stereo card profile for
+  this session and restores the prior audio profile and default sink on exit.
 This script starts its own Monado and refuses to stop or reuse another service.
 USAGE
 }
@@ -31,6 +36,9 @@ while (($#)); do
                 --render-scale) RENDER_SCALE=$2 ;;
             esac
             shift 2 ;;
+        --headset-audio)
+            (($# >= 3)) || die "$1 requires CARD and PROFILE"
+            audio_card=$2; audio_profile_name=$3; shift 3 ;;
         --print-steam-options) print_options=1; shift ;;
         -h|--help) usage; exit 0 ;;
         *) die "unknown option: $1" ;;
@@ -43,6 +51,7 @@ done
 service="$prefix/bin/monado-service"
 manifest="$prefix/share/openxr/1/openxr_monado.json"
 if ((print_options)); then
+    [[ -z "$audio_card" && -z "$audio_profile_name" ]] || die "--headset-audio applies only to launching"
     [[ "$xrizer_dir" == /* && -d "$xrizer_dir" ]] || die "--xrizer-dir must be an existing absolute directory"
     [[ -r "$manifest" ]] || die "runtime manifest not found: $manifest"
     printf 'DXVK_HUD=devinfo,fps,frametimes,gpuload VR_OVERRIDE=%q XR_RUNTIME_JSON=%q PRESSURE_VESSEL_FILESYSTEMS_RO=%q PRESSURE_VESSEL_IMPORT_OPENXR_1_RUNTIMES=1 %%command%% /vr /autorun /autoquit\n' \
@@ -79,6 +88,8 @@ log="$logdir/monado.log"
 session=$(mktemp -d "$rundir/steamos-native-vr.XXXXXX")
 fifo="$session/stdin"
 monado_pid=''
+# shellcheck source=/dev/null
+source "$root/scripts/session-audio.sh"
 cleanup() {
     local status=$?
     trap - EXIT INT TERM
@@ -87,6 +98,7 @@ cleanup() {
         kill -TERM "$monado_pid" 2>/dev/null || true
         wait "$monado_pid" 2>/dev/null || true
     fi
+    audio_restore
     rm -f -- "$fifo"
     rmdir -- "$session" 2>/dev/null || true
     echo "VR session ended. Log: $log"
@@ -122,6 +134,9 @@ if ! monado_ready || ! realtime_ready; then
 fi
 echo "REALTIME Vulkan priority confirmed."
 sleep 3
+if [[ -n "$audio_card" || -n "$audio_profile_name" ]]; then
+    audio_begin "$audio_card" "$audio_profile_name" || die "headset audio setup failed"
+fi
 echo "Launching Elite Dangerous..."
 steam -applaunch 359320 8>&- 9>&-
 echo "Waiting for Elite Dangerous..."
