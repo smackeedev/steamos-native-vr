@@ -188,21 +188,32 @@ can differ on other machines; identify the headset before selecting it.
 Remove the earbuds before initially switching and verify a low, comfortable
 volume in your desktop audio settings.
 
-For the reference machine, the optional launcher integration is:
+The optional launcher discovers the headset by its available HDMI/DisplayPort
+port's exact display product name (`PS VR2`) and associated stereo profile,
+after Monado initializes:
+
+```bash
+./scripts/launch-elite.sh --headset-audio auto
+```
+
+It waits briefly for the port to appear and refuses to guess if no unique
+matching stereo profile is available. On the reference machine, the card
+and profile can also be supplied explicitly:
 
 ```bash
 ./scripts/launch-elite.sh --headset-audio \
   alsa_card.pci-0000_03_00.1 output:hdmi-stereo-extra3
 ```
 
-The launcher switches the explicitly requested GPU audio card profile and
+The launcher switches the discovered or explicitly requested GPU audio card profile and
 default sink after Monado initializes, before starting Elite. It saves the
 prior profile and default sink and attempts to restore both on normal exit,
 startup failure, or a handled interrupt. This can temporarily affect other
 applications using the same audio card; the default launcher remains
 unchanged without this flag. No sudo, extra packages, or system
-configuration files are required. The convenience wrapper has passed mock
-tests; in-game automatic selection and restoration still require testing.
+configuration files are required. The convenience wrapper and automatic discovery have passed mock tests,
+including missing and ambiguous headset outputs; in-game automatic selection
+and restoration still require testing.
 A hard kill or power loss may prevent restoration. To manually restore the
 TV profile on the reference machine:
 
