@@ -6,7 +6,7 @@ The goal is a reproducible, maintainable VR setup that does not require SteamVR,
 
 ## Status
 
-The manual base installation has been demonstrated on one Steam Machine. The repository launcher is derived from the working script but still needs a hardware smoke test. The automated installer is **not yet implemented**; its dry run only prints the intended configuration.
+The manual base installation has been demonstrated on one Steam Machine. The repository launcher has also been smoke-tested successfully on that Steam Machine using the existing native Monado installation. The automated installer is **not yet implemented**; its dry run only prints the intended configuration.
 
 | Component | Base | Experimental (planned) |
 | --- | --- | --- |
@@ -64,7 +64,7 @@ The reference profile requests display mode index 2 (89.91 Hz on this particular
 ## Roadmap
 
 - [x] Preserve known-good revisions and configuration.
-- [ ] Smoke-test the repository launcher on physical hardware.
+- [x] Smoke-test the repository launcher on physical hardware.
 - [ ] Automate the isolated build root, Monado build, and xrizer build.
 - [ ] Validate a fresh side-by-side base install and safe upgrade/rollback.
 - [ ] Enable PSVR2 earbud audio and document the validated steps.
