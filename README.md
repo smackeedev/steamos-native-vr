@@ -6,7 +6,7 @@ The goal is a reproducible, maintainable VR setup that does not require SteamVR,
 
 ## Status
 
-The manual base installation has been demonstrated on one Steam Machine. The repository launcher has also been smoke-tested successfully on that Steam Machine using the existing native Monado installation. Pinned source checkout and isolated build-root preparation have succeeded on the reference Steam Machine. The installer now also implements Monado compilation and staging; that stage still needs a hardware-host build test. xrizer compilation and runtime deployment are not yet implemented.
+The manual base installation has been demonstrated on one Steam Machine. The repository launcher has also been smoke-tested successfully on that Steam Machine using the existing native Monado installation. Pinned source checkout and isolated build-root preparation have succeeded on the reference Steam Machine. The Monado compilation and staging stage also completed successfully. Independent xrizer compilation and staging are now implemented but still require a SteamOS build test. Runtime deployment is not yet implemented.
 
 | Component | Base | Experimental (planned) |
 | --- | --- | --- |
@@ -79,6 +79,26 @@ A failed build and a previously completed stage are preserved rather than
 silently overwritten. Do not use this stage to build untrusted source code:
 a chroot is an environment for compatibility, not a security sandbox.
 
+Next, build the pinned xrizer revision independently:
+
+```bash
+./install.sh --profile base --build-xrizer --jobs 6
+```
+
+This adds the Valve-repository Rust and Clang packages only to the existing
+isolated build root, using its already-synchronized package databases.
+Cargo runs as the normal user, honoring the checked-in lockfile both for
+xbuild and for the actual xrizer compilation. The build enables
+`static-openxr` as in [upstream CI](https://github.com/Supreeeme/xrizer/blob/d01051e67d75a6a302ef4dbb12c15477c330fa60/.github/workflows/ci.yml).
+That is a deliberate build choice; the precise feature set used for the
+original Envision-built xrizer was not recorded.
+
+The install-ready bridge directory is staged under
+`build/base/by-os/<SteamOS BUILD_ID>/xrizer/stage/`.
+It contains the actual Linux vrclient library rather than a symlink pointing
+into the build root, a version file, and the generated runtime manifest.
+The manifest is not installed globally.
+
 These commands are development milestones, not a complete VR installation.
 
 ### Standalone deployment policy
@@ -126,8 +146,9 @@ The reference profile requests display mode index 2 (89.91 Hz on this particular
 - [x] Implement pinned source fetching and isolated build-root preparation.
 - [x] Smoke-test source fetching and root preparation on SteamOS.
 - [x] Implement Monado compilation and staging.
-- [ ] Validate the Monado build stage on SteamOS.
-- [ ] Automate xrizer compilation.
+- [x] Validate the Monado build stage on SteamOS.
+- [x] Implement independent xrizer compilation and staging.
+- [ ] Validate the xrizer build stage on SteamOS.
 - [ ] Validate a fresh side-by-side base install and safe upgrade/rollback.
 - [ ] Enable PSVR2 earbud audio and document the validated steps.
 - [ ] Implement an isolated experimental DriverKit profile.
