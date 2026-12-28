@@ -36,7 +36,7 @@ copy_runtime_tree "$tmp/copy-source" "$tmp/copy-dest"
     { echo "Copied service lost executable permission" >&2; exit 1; }
 [[ "$(stat -c %a "$tmp/copy-dest/data")" == 644 ]] ||
     { echo "Copied data got unexpected permission" >&2; exit 1; }
-if "$root/install.sh" --profile experimental --deploy >/dev/null 2>&1; then
-    echo "Experimental deployment accepted!" >&2; exit 1
+if "$root/install.sh" --profile driverkit-edup --deploy >/dev/null 2>&1; then
+    echo "Planned DriverKit deployment accepted!" >&2; exit 1
 fi
 echo "Deployment tree validation passed (no sudo)."

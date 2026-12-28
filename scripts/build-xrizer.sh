@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Unprivileged driver for the base xrizer build and staging step.
+# Unprivileged driver for the upstream-xrizer bridge build and staging step.
 set -euo pipefail
 die() { printf 'Error: %s\n' "$*" >&2; exit 1; }
 (( EUID != 0 )) || die "run as your normal user"
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
-source "$root/profiles/base.conf"
+source "$root/profiles/upstream-xrizer.conf"
 # The fetch helper exposes verification without initiating network operations.
 source "$root/scripts/fetch-sources.sh"
 source /etc/os-release
@@ -12,8 +12,8 @@ source /etc/os-release
 [[ "${BUILD_ID:-}" =~ ^[a-zA-Z0-9][a-zA-Z0-9._-]*$ ]] || die "invalid SteamOS build ID"
 jobs=${1:-$BUILD_JOBS}
 [[ "$jobs" =~ ^[1-9][0-9]*$ ]] || die "invalid build jobs"
-work="$root/build/base"
-ready="/home/steamos-native-vr/build-roots/$BUILD_ID/ready"
+work="$root/build/$WORKSPACE_SUBDIR"
+ready="$BUILD_ROOT_PARENT/$BUILD_ID/ready"
 [[ -r "$ready" && "$(cat "$ready")" == "$BUILD_ID" ]] ||
     die "build root not ready for this SteamOS build; run --prepare first"
 [[ -d "$work/sources/xrizer" ]] || die "run --fetch first"

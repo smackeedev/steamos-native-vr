@@ -8,7 +8,7 @@ The goal is a reproducible, maintainable VR setup that does not require SteamVR,
 
 The manual base installation and an independently built, standalone base runtime have both launched Elite Dangerous in VR on one Steam Machine running SteamOS 3.9.8 (BUILD_ID 20261208.2). Pinned source fetching, isolated build-root preparation, Monado and xrizer compilation, staging, and the first hardware launch succeeded. The initial standalone deployment required a manual executable-permission repair. A subsequent deployment with the corrected installer passed host linkage, executable permissions, file capability verification, and an in-game hardware smoke test without manual repairs. A known-good copy of the first runtime was retained for rollback.
 
-| Component | Base | Experimental (planned) |
+| Component | `upstream-xrizer` (verified) | `driverkit-edup` (planned) |
 | --- | --- | --- |
 | Runtime | Native upstream Monado | Native DriverKit-based Monado |
 | Elite bridge | xrizer (OpenVR → OpenXR) | ED-UP native OpenXR |
@@ -16,7 +16,7 @@ The manual base installation and an independently built, standalone base runtime
 | Headset audio | DisplayPort playback, automatic detection and exit restoration verified | Reuse validated base audio setup |
 | Installation | Standalone deployment and hardware launch verified on the reference Steam Machine | Not yet verified |
 
-Base runtime path:
+`upstream-xrizer` runtime path:
 
 ```text
 Elite Dangerous (Proton/DXVK)
@@ -28,24 +28,50 @@ Native Monado + PSVR2 driver
         PSVR2
 ```
 
-ED-UP is not needed in the base setup. The experimental goal is to use its native OpenXR route without xrizer; passthrough support still needs to be established.
+ED-UP is not needed in `upstream-xrizer`. The `driverkit-edup` goal is to use ED-UP's native OpenXR route without xrizer; passthrough support still needs to be established.
+
+## Profile names and isolation
+
+Profile IDs describe components, not stability. Each profile has its own
+configuration, workspace, runtime and log namespace. Additional combinations
+can be added without changing the names or files of already tested profiles.
+
+| Profile | Build workspace (in this repository) | Build root parent (under /home/steamos-native-vr) | Runtime directory (under /home/steamos-native-vr/runtime) |
+| --- | --- | --- | --- |
+| `upstream-xrizer` | `build/base` | `build-roots` | `base` |
+| `driverkit-edup` | `build/driverkit-edup` | `build-roots/driverkit-edup` | `driverkit-edup` (planned) |
+
+**Compatibility:** the existing `base` profile name remains an alias for
+`upstream-xrizer`, and `experimental` is an alias for `driverkit-edup`.
+The old physical `base` path, build root and existing log location remain
+unchanged for upstream-xrizer because the tested binaries and staged
+artifacts contain absolute paths. Do not rename those directories.
+A future path migration requires a fresh compatible build, not a rename.
+The default installer and launcher still select upstream-xrizer, and its
+existing Steam launch options remain valid. DriverKit's new physical paths
+and separate log namespace are reserved, not yet installed.
+
+ED-UP changes Elite game libraries, so separate runtime directories alone
+do not isolate game changes. We must validate a reversible game-side
+switching method before enabling DriverKit/ED-UP gameplay.
 
 ## Inspect the plans
 
 ```bash
-./install.sh --profile base --dry-run
-./install.sh --profile experimental --dry-run
+./install.sh --list-profiles
+./install.sh --profile upstream-xrizer --dry-run
+./install.sh --profile driverkit-edup --dry-run
 ```
 
 No privileges or host modifications are used by these commands.
 
-## Prepare an independent base installation
+## Prepare an upstream-xrizer installation
 
 From your normal desktop user:
 
 ```bash
-./install.sh --profile base --fetch
-./install.sh --profile base --prepare
+./install.sh --profile upstream-xrizer --fetch
+./install.sh --profile upstream-xrizer --prepare
 ```
 
 The first command clones the exact pinned Monado and xrizer revisions into
@@ -66,7 +92,7 @@ is not changed.
 After the fetch and preparation stages succeed:
 
 ```bash
-./install.sh --profile base --build-monado --jobs 6
+./install.sh --profile upstream-xrizer --build-monado --jobs 6
 ```
 
 This uses sudo only for mounting the prepared root and workspace. CMake
@@ -82,7 +108,7 @@ a chroot is an environment for compatibility, not a security sandbox.
 Next, build the pinned xrizer revision independently:
 
 ```bash
-./install.sh --profile base --build-xrizer --jobs 6
+./install.sh --profile upstream-xrizer --build-xrizer --jobs 6
 ```
 
 This adds the Valve-repository Rust and Clang packages only to the existing
@@ -99,10 +125,10 @@ It contains the actual Linux vrclient library rather than a symlink pointing
 into the build root, a version file, and the generated runtime manifest.
 The manifest is not installed globally.
 
-Once both build stages succeed, deploy the protected base runtime:
+Once both build stages succeed, deploy the protected upstream-xrizer runtime:
 
 ```bash
-./install.sh --profile base --deploy
+./install.sh --profile upstream-xrizer --deploy
 ```
 
 This installs into `/home/steamos-native-vr/runtime/base`, including the
@@ -117,7 +143,7 @@ the file capability. No default SteamOS runtime or host packages are changed.
 After a successful deploy, generate Elite's per-game Steam launch options:
 
 ```bash
-./scripts/launch-elite.sh --print-steam-options \
+./scripts/launch-elite.sh --profile upstream-xrizer --print-steam-options \
   --prefix /home/steamos-native-vr/runtime/base \
   --xrizer-dir /home/steamos-native-vr/runtime/base/xrizer
 ```
@@ -127,16 +153,16 @@ Elite Dangerous's Steam properties, and turn on the headset. Exit any other
 VR application or Monado service, then launch:
 
 ```bash
-./scripts/launch-elite.sh
+./scripts/launch-elite.sh --profile upstream-xrizer
 ```
 
 The corrected installer has passed deployment and an in-game hardware smoke test on the reference Steam Machine. Keep a known-good runtime available for rollback until upgrade and rollback procedures have been validated.
 
 ### Standalone deployment policy
 
-The planned root-owned runtime directories are
-`/home/steamos-native-vr/runtime/base` and
-`/home/steamos-native-vr/runtime/experimental`.
+The existing root-owned upstream-xrizer path is
+`/home/steamos-native-vr/runtime/base`. The separate planned path is
+`/home/steamos-native-vr/runtime/driverkit-edup`.
 The final deployment must verify the filesystem honors file capabilities
 and that the prefix and all library search paths are root-owned and protected
 from unprivileged writes. Refuse deployment if these requirements are not met.
@@ -145,17 +171,17 @@ runtimes, modify the host package database, or disable read-only protection.
 Any required host integration (including device permissions) must be
 explicitly documented and separately approved. The old manual installation
 is independent of this project and is not automatically removed.
-Do not run the entire installer as root. The experimental profile still
-supports only `--dry-run`.
+Do not run the entire installer as root. The driverkit-edup profile still
+supports only `--dry-run`; the launcher rejects it before requesting any changes.
 
 ## Test the launcher with an existing native installation
 
-Terminology: the reference runtime is already installed at `/var/lib/monado-native`; a future automated install will use `/home/steamos-native-vr/runtime/base` to avoid overwriting it.
+The original manual reference runtime at `/var/lib/monado-native` is independent of the deployed upstream-xrizer runtime at `/home/steamos-native-vr/runtime/base`.
 
 In Steam, configure Elite Dangerous to use the installed Monado OpenXR manifest and xrizer bridge. For an existing reference installation, use this command to generate a line for Steam's launch options, substituting the actual xrizer directory:
 
 ```bash
-./scripts/launch-elite.sh --print-steam-options \
+./scripts/launch-elite.sh --profile upstream-xrizer --print-steam-options \
   --prefix /var/lib/monado-native \
   --xrizer-dir /absolute/path/to/xrizer/target/release
 ```
@@ -163,7 +189,7 @@ In Steam, configure Elite Dangerous to use the installed Monado OpenXR manifest 
 Paste the printed line into Elite Dangerous's Steam launch options. If the working options already match, leave them alone. Turn on the PSVR2, exit Elite and SteamVR, stop any other Monado instance, and run from the desktop session:
 
 ```bash
-./scripts/launch-elite.sh --prefix /var/lib/monado-native
+./scripts/launch-elite.sh --profile upstream-xrizer --prefix /var/lib/monado-native
 ```
 
 If the compositor initializes with REALTIME Vulkan queue priority, the launcher starts Elite. It stops its own Monado instance after the game exits or on interruption. Logs are written to `${XDG_STATE_HOME:-$HOME/.local/state}/steamos-native-vr/monado.log`. The launcher does not modify the installed runtime, change Steam launch options automatically, or change sudo configuration.
@@ -193,7 +219,7 @@ port's exact display product name (`PS VR2`) and associated stereo profile,
 after Monado initializes:
 
 ```bash
-./scripts/launch-elite.sh --headset-audio auto
+./scripts/launch-elite.sh --profile upstream-xrizer --headset-audio auto
 ```
 
 It waits briefly for the port to appear and refuses to guess if no unique
@@ -201,7 +227,7 @@ matching stereo profile is available. On the reference machine, the card
 and profile can also be supplied explicitly:
 
 ```bash
-./scripts/launch-elite.sh --headset-audio \
+./scripts/launch-elite.sh --profile upstream-xrizer --headset-audio \
   alsa_card.pci-0000_03_00.1 output:hdmi-stereo-extra3
 ```
 
@@ -227,7 +253,7 @@ an actual sound device.
 
 ## Same-build runtime rollback
 
-The launcher and Steam launch options always point at
+For upstream-xrizer, the default launcher and Steam launch options point at
 `/home/steamos-native-vr/runtime/base`. A previous installation may be
 retained at `/home/steamos-native-vr/runtime/base.known-good` after moving
 the old protected runtime aside and deploying a replacement. Do not launch
@@ -236,7 +262,7 @@ the backup directly; its service RPATH targets the active prefix.
 With Elite, Monado, and SteamVR stopped, run:
 
 ```bash
-./install.sh --profile base --rollback
+./install.sh --profile upstream-xrizer --rollback
 ```
 
 The command requests sudo, checks protected ownership, file capabilities,
@@ -278,7 +304,8 @@ The existing `--deploy` still refuses to overwrite an active installation.
 - [ ] Validate a fresh rebuild and upgrade across a SteamOS update.
 - [x] Verify PSVR2 earbud audio and document manual DisplayPort profile selection.
 - [x] Hardware-test opt-in launcher audio switching and restoration.
-- [ ] Implement an isolated experimental DriverKit profile.
+- [x] Define named, independently scoped profile configurations.
+- [ ] Implement the isolated driverkit-edup build and runtime.
 - [ ] Test passthrough and ED-UP without xrizer.
 - [ ] Document performance, supported SteamOS versions, and known issues for community testing.
 

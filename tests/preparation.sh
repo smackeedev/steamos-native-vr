@@ -47,7 +47,7 @@ if (detect_repositories "$tmp/host.conf" 3.9) >/dev/null 2>&1; then
     echo "Unexpected host repo accepted" >&2; exit 1
 fi
 
-if "$root/install.sh" --profile experimental --fetch >/dev/null 2>&1; then
+if "$root/install.sh" --profile driverkit-edup --fetch >/dev/null 2>&1; then
     echo "Experimental fetch unexpectedly accepted" >&2; exit 1
 fi
 if "$root/install.sh" --dry-run --prepare >/dev/null 2>&1; then

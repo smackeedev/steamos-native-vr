@@ -3,19 +3,21 @@
 set -euo pipefail
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 # shellcheck source=/dev/null
-source "$root/profiles/base.conf"
+source "$root/scripts/profile-selection.sh"
 
-prefix=$INSTALL_PREFIX
+profile=upstream-xrizer
+unset prefix mode_override scale_override
 xrizer_dir=''
 print_options=0
 audio_card=''
 audio_profile_name=''
 usage() {
     cat <<'USAGE'
-Usage: ./scripts/launch-elite.sh [--prefix PATH] [--mode INDEX] [--render-scale PERCENT]
+Usage: ./scripts/launch-elite.sh [--profile PROFILE] [--prefix PATH] [--mode INDEX] [--render-scale PERCENT]
                           [--headset-audio auto | --headset-audio CARD PROFILE]
-       ./scripts/launch-elite.sh --print-steam-options --prefix PATH --xrizer-dir PATH
+       ./scripts/launch-elite.sh [--profile PROFILE] --print-steam-options --prefix PATH --xrizer-dir PATH
 
+Default profile: upstream-xrizer. driverkit-edup is not runnable yet.
 The Steam launch options must already be configured before launching.
 --prefix points to the installed native Monado runtime.
 --mode is the driver display mode index, not a refresh rate.
@@ -28,13 +30,14 @@ USAGE
 die() { printf 'Error: %s\n' "$*" >&2; exit 1; }
 while (($#)); do
     case "$1" in
-        --prefix|--xrizer-dir|--mode|--render-scale)
+        --profile|--prefix|--xrizer-dir|--mode|--render-scale)
             (($# >= 2)) || die "$1 requires a value"
             case "$1" in
+                --profile) profile=$2 ;;
                 --prefix) prefix=$2 ;;
                 --xrizer-dir) xrizer_dir=$2 ;;
-                --mode) DISPLAY_MODE=$2 ;;
-                --render-scale) RENDER_SCALE=$2 ;;
+                --mode) mode_override=$2 ;;
+                --render-scale) scale_override=$2 ;;
             esac
             shift 2 ;;
         --headset-audio)
@@ -50,6 +53,11 @@ while (($#)); do
         *) die "unknown option: $1" ;;
     esac
 done
+profile_select "$root" "$profile" || die "unknown profile: $profile"
+[[ "$PROFILE_IMPLEMENTATION" == upstream-xrizer ]] || die "profile $PROFILE_ID is not runnable yet"
+prefix=${prefix-$INSTALL_PREFIX}
+DISPLAY_MODE=${mode_override-$DISPLAY_MODE}
+RENDER_SCALE=${scale_override-$RENDER_SCALE}
 [[ "$prefix" == /* ]] || die "--prefix must be absolute"
 [[ "$DISPLAY_MODE" =~ ^[0-9]+$ ]] || die "invalid display mode index"
 [[ "$RENDER_SCALE" =~ ^[1-9][0-9]*$ ]] || die "render scale must be a positive integer"
@@ -74,7 +82,7 @@ done
 rundir=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}
 [[ -d "$rundir" && -O "$rundir" && -w "$rundir" ]] || die "invalid user runtime directory: $rundir"
 socket="$rundir/monado_comp_ipc"
-logdir="${XDG_STATE_HOME:-$HOME/.local/state}/steamos-native-vr"
+logdir="${XDG_STATE_HOME:-$HOME/.local/state}/$LOG_SUBDIR"
 umask 077
 exec 9>"$rundir/steamos-native-vr.lock"
 flock -n 9 || die "another launcher is running"
@@ -122,7 +130,7 @@ export XRT_COMPOSITOR_DESIRED_MODE="$DISPLAY_MODE"
 export XRT_COMPOSITOR_SCALE_PERCENTAGE="$RENDER_SCALE"
 export XRT_COMPOSITOR_LOG="$COMPOSITOR_LOG"
 export U_PACING_APP_USE_MIN_FRAME_PERIOD="$MIN_FRAME_PERIOD"
-echo "Starting native Monado..."
+echo "Starting native Monado ($PROFILE_ID)..."
 "$service" <&8 >"$log" 2>&1 8>&- 9>&- &
 monado_pid=$!
 realtime_ready() { grep -q 'Created device and .*queue with VK_QUEUE_GLOBAL_PRIORITY_REALTIME_EXT' "$log"; }

@@ -4,13 +4,30 @@ root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 for script in "$root/install.sh" "$root/scripts/launch-elite.sh"; do
     bash -n "$script"
 done
-base=$("$root/install.sh" --profile base --dry-run --jobs 4)
+base=$("$root/install.sh" --profile upstream-xrizer --dry-run --jobs 4)
+[[ "$base" == "$("$root/install.sh" --profile base --dry-run --jobs 4)" ]]
+grep -Fq "Profile: upstream-xrizer" <<<"$base"
+grep -Fxq "Target: /home/steamos-native-vr/runtime/base" <<<"$base"
 grep -Fq 'f00d9558bf51ad70ca84664b0b48434ace83becf' <<<"$base"
 grep -Fq 'Build jobs: 4' <<<"$base"
 grep -Fq 'No changes made.' <<<"$base"
-experimental=$("$root/install.sh" --profile experimental --dry-run)
+experimental=$("$root/install.sh" --profile driverkit-edup --dry-run)
+[[ "$experimental" == "$("$root/install.sh" --profile experimental --dry-run)" ]]
+grep -Fq "Profile: driverkit-edup" <<<"$experimental"
+grep -Fxq "Target: /home/steamos-native-vr/runtime/driverkit-edup" <<<"$experimental"
+grep -Fxq "Build workspace: build/driverkit-edup" <<<"$experimental"
+grep -Fxq "Build roots: /home/steamos-native-vr/build-roots/driverkit-edup" <<<"$experimental"
 grep -Fq 'PLANNED, not yet buildable' <<<"$experimental"
-for args in 'base' '../bad'; do
+profiles=$("$root/install.sh" --list-profiles)
+grep -Fq upstream-xrizer <<<"$profiles"
+grep -Fq driverkit-edup <<<"$profiles"
+for action in --fetch --prepare --build-monado --build-xrizer --deploy --rollback; do
+    if output=$("$root/install.sh" --profile driverkit-edup "$action" 2>&1); then
+        echo "Planned profile unexpectedly accepted $action" >&2; exit 1
+    fi
+    grep -Fq 'only --dry-run is supported' <<<"$output"
+done
+for args in 'upstream-xrizer' '../bad'; do
     if "$root/install.sh" --profile "$args" >/dev/null 2>&1; then
         echo "Unexpected success without --dry-run: $args" >&2; exit 1
     fi
@@ -23,6 +40,13 @@ trap 'rm -rf -- "$tmp"' EXIT
 mkdir -p "$tmp/runtime/share/openxr/1" "$tmp/xrizer"
 touch "$tmp/runtime/share/openxr/1/openxr_monado.json"
 options=$("$root/scripts/launch-elite.sh" --print-steam-options --prefix "$tmp/runtime" --xrizer-dir "$tmp/xrizer")
+named_options=$("$root/scripts/launch-elite.sh" --profile upstream-xrizer --print-steam-options --prefix "$tmp/runtime" --xrizer-dir "$tmp/xrizer")
+[[ "$options" == "$named_options" ]]
+[[ "$options" == "$("$root/scripts/launch-elite.sh" --profile base --print-steam-options --prefix "$tmp/runtime" --xrizer-dir "$tmp/xrizer")" ]]
+if output=$("$root/scripts/launch-elite.sh" --profile driverkit-edup --print-steam-options --prefix "$tmp/runtime" --xrizer-dir "$tmp/xrizer" 2>&1); then
+    echo 'Planned profile generated launch options' >&2; exit 1
+fi
+grep -Fq 'not runnable yet' <<<"$output"
 grep -Fq "VR_OVERRIDE=$tmp/xrizer" <<<"$options"
 grep -Fq "XR_RUNTIME_JSON=$tmp/runtime/share/openxr/1/openxr_monado.json" <<<"$options"
 grep -Fq '%command% /vr /autorun /autoquit' <<<"$options"

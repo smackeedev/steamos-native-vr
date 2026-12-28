@@ -26,7 +26,7 @@ if swap_and_validate "$tmp/base" "$tmp/base.known-good" 1000 1000; then
 fi
 [[ "$(cat "$tmp/base/identity")" == backup ]]
 [[ "$(cat "$tmp/base.known-good/identity")" == original ]]
-if bash "$root/install.sh" --profile experimental --rollback >/dev/null 2>&1; then
-    echo 'Experimental rollback accepted' >&2; exit 1
+if bash "$root/install.sh" --profile driverkit-edup --rollback >/dev/null 2>&1; then
+    echo 'Planned DriverKit rollback accepted' >&2; exit 1
 fi
 echo "Rollback transaction mock tests passed (no sudo)."

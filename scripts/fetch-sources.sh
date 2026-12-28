@@ -50,8 +50,8 @@ main() {
     local root work
     root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
     # shellcheck source=/dev/null
-    source "$root/profiles/base.conf"
-    work="$root/build/base/sources"
+    source "$root/profiles/upstream-xrizer.conf"
+    work="$root/build/$WORKSPACE_SUBDIR/sources"
     mkdir -p -- "$work"
     exec 9>"$work/.fetch.lock"
     flock -n 9 || die "another source fetch is running"

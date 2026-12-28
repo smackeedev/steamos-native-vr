@@ -3,12 +3,14 @@
 set -euo pipefail
 
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
-profile=base
+source "$root/scripts/profile-selection.sh"
+profile=upstream-xrizer
 action=''
 jobs=''
 usage() {
     cat <<'USAGE'
-Usage: ./install.sh [--profile base|experimental] ACTION [--jobs N]
+Usage: ./install.sh [--profile PROFILE] ACTION [--jobs N]
+       ./install.sh --list-profiles
 
   --dry-run   Print the proposed configuration without making changes.
   --fetch     Fetch exact upstream source revisions (no sudo).
@@ -18,10 +20,15 @@ Usage: ./install.sh [--profile base|experimental] ACTION [--jobs N]
   --deploy        Install and verify the standalone root-owned base runtime.
   --rollback      Atomically exchange base and base.known-good on the same SteamOS build.
 
-Only the base profile supports build and deployment actions.
+Default profile: upstream-xrizer. driverkit-edup is currently plan-only.
+Legacy aliases base and experimental still work.
 USAGE
 }
 die() { printf 'Error: %s\n' "$*" >&2; exit 2; }
+if [[ $# == 1 && "$1" == --list-profiles ]]; then
+    profile_list
+    exit 0
+fi
 while (($#)); do
     case "$1" in
         --profile) (($# >= 2)) || die "--profile requires a value"; profile=$2; shift 2 ;;
@@ -33,13 +40,13 @@ while (($#)); do
         *) die "unknown option: $1" ;;
     esac
 done
-case "$profile" in base|experimental) ;; *) die "unknown profile: $profile" ;; esac
+profile_select "$root" "$profile" || die "unknown profile: $profile"
 if [[ -n "$jobs" && ! "$jobs" =~ ^[1-9][0-9]*$ ]]; then
     die "--jobs must be a positive integer"
 fi
 [[ -n "$action" ]] || die "choose --dry-run, --fetch, --prepare, --build-monado, --build-xrizer, --deploy, or --rollback"
 if [[ "$action" != --dry-run ]]; then
-    [[ "$profile" == base ]] || die "the experimental profile is not implemented"
+    [[ "$PROFILE_IMPLEMENTATION" == upstream-xrizer ]] || die "profile $PROFILE_ID is planned; only --dry-run is supported"
     [[ -z "$jobs" || "$action" == --build-monado || "$action" == --build-xrizer ]] || die "--jobs applies only to --dry-run or a build action"
     ((EUID != 0)) || die "run install.sh as your normal user, not root"
     case "$action" in
@@ -49,21 +56,21 @@ if [[ "$action" != --dry-run ]]; then
         --deploy) exec "$root/scripts/deploy-base.sh" ;;
         --rollback) exec /usr/bin/bash "$root/scripts/rollback-base.sh" ;;
         --prepare)
-            echo "Preparing a separate root-owned build environment under /home/steamos-native-vr/build-roots."
+            echo "Preparing a separate root-owned build environment under $BUILD_ROOT_PARENT."
             echo "This downloads packages and needs sudo. Your host packages and existing VR runtime will not be replaced."
             exec sudo /usr/bin/unshare --mount --propagation private /usr/bin/bash "$root/scripts/prepare-build-root.sh" ;;
     esac
 fi
-# shellcheck source=/dev/null
-source "$root/profiles/$profile.conf"
-if [[ "$profile" == experimental ]]; then
-    printf 'Profile: experimental (PLANNED, not yet buildable)\nMonado: %s\nBridge: %s\nPassthrough: %s\nAudio: %s\nTarget: %s\n' \
-        "$MONADO_VARIANT" "$VR_BRIDGE" "$PASSTHROUGH" "$AUDIO" "$INSTALL_PREFIX"
+if [[ "$PROFILE_IMPLEMENTATION" == planned ]]; then
+    printf 'Profile: %s (PLANNED, not yet buildable)\nMonado: %s @ %s\nSource: %s\nBridge: %s\nPassthrough: %s\nAudio: %s\nTarget: %s\nBuild workspace: build/%s\nBuild roots: %s\nLog namespace: %s\nNo changes made.\n' \
+        "$PROFILE_ID" "$MONADO_VARIANT" "$MONADO_REV" "$MONADO_URL" "$VR_BRIDGE" "$PASSTHROUGH" "$AUDIO" "$INSTALL_PREFIX" "$WORKSPACE_SUBDIR" "$BUILD_ROOT_PARENT" "$LOG_SUBDIR"
     exit 0
 fi
-printf 'Profile: base (reference configuration; fetch, preparation, compilation and deployment stages implemented)\n'
+printf 'Profile: %s (verified on reference hardware; fetch, preparation, compilation, deployment and rollback implemented)\n' "$PROFILE_ID"
 printf 'Monado: %s @ %s\nBridge: %s @ %s\nPassthrough: %s\nAudio: %s\nTarget: %s\n' \
     "$MONADO_VARIANT" "$MONADO_REV" "$VR_BRIDGE" "$XRIZER_REV" "$PASSTHROUGH" "$AUDIO" "$INSTALL_PREFIX"
+printf 'Build workspace: build/%s\nBuild roots: %s\nLog namespace: %s\n' \
+    "$WORKSPACE_SUBDIR" "$BUILD_ROOT_PARENT" "$LOG_SUBDIR"
 printf 'Build jobs: %s\nDisplay mode index: %s (89.91 Hz on reference hardware)\nRender scale: %s%%\nCompute: %s\n' \
     "${jobs:-$BUILD_JOBS}" "$DISPLAY_MODE" "$RENDER_SCALE" "$COMPUTE"
 cat <<'PLAN'
