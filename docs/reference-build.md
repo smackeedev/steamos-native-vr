@@ -47,7 +47,9 @@ Monado binary built against compatible SteamOS packages did acquire it.
   automated bootstrap filled the 230 MiB /var partition during package
   downloads. Create subsequent build roots under the root-owned
   /home/steamos-native-vr/build-roots directory on the larger home volume.
-  The final runtime location remains a separate deployment decision.
+  New installed runtimes are planned for /home/steamos-native-vr/runtime/
+  rather than /var. Verify the volume permits file capabilities before
+  deploying, and keep every privileged runtime/library directory root-owned.
 - The exact explicit package list observed with `pacman -Qqe` in the
   reference build root was:
 

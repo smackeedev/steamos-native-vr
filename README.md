@@ -64,12 +64,26 @@ deleted or silently reused. The existing `/var/lib/monado-native` runtime
 is not changed.
 
 These two commands are development milestones, not a complete VR installation.
+
+### Standalone deployment policy
+
+The planned root-owned runtime directories are
+`/home/steamos-native-vr/runtime/base` and
+`/home/steamos-native-vr/runtime/experimental`.
+The final deployment must verify the filesystem honors file capabilities
+and that the prefix and all library search paths are root-owned and protected
+from unprivileged writes. Refuse deployment if these requirements are not met.
+Do not write into SteamOS system package locations, globally switch OpenXR
+runtimes, modify the host package database, or disable read-only protection.
+Any required host integration (including device permissions) must be
+explicitly documented and separately approved. The old manual installation
+is independent of this project and is not automatically removed.
 Do not run the entire installer as root. The experimental profile still
 supports only `--dry-run`.
 
 ## Test the launcher with an existing native installation
 
-Terminology: the reference runtime is already installed at `/var/lib/monado-native`; a future automated install will use `/var/lib/steamos-native-vr/base` to avoid overwriting it.
+Terminology: the reference runtime is already installed at `/var/lib/monado-native`; a future automated install will use `/home/steamos-native-vr/runtime/base` to avoid overwriting it.
 
 In Steam, configure Elite Dangerous to use the installed Monado OpenXR manifest and xrizer bridge. For an existing reference installation, use this command to generate a line for Steam's launch options, substituting the actual xrizer directory:
 
