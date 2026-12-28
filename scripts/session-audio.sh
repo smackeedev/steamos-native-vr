@@ -20,11 +20,71 @@ audio_has_sink() {
     '
 }
 
+# Match the active DisplayPort port by its EDID product name as exposed by
+# PipeWire/PulseAudio. Use the associated stereo profile, not port numbering.
+# Exit 1 for no match, 2 for an ambiguous match; never change audio here.
+audio_discover() {
+    LC_ALL=C pactl list cards | awk '
+        $1 == "Name:" { card = $2; port = 0; named = 0 }
+        $1 ~ /^hdmi-output-[0-9]+:$/ {
+            port = ($0 ~ /, available\)$/)
+            named = 0
+        }
+        port && $1 == "device.product.name" {
+            named = ($0 ~ /device\.product\.name[[:space:]]*=[[:space:]]*"PS VR2"[[:space:]]*$/)
+        }
+        /^[[:space:]]*Part of profile\(s\):/ {
+            if (port && named && card ~ /^alsa_card\./) {
+                for (i = 4; i <= NF; i++) {
+                    profile = $i
+                    sub(/,$/, "", profile)
+                    if (profile ~ /^output:hdmi-stereo(-extra[0-9]+)?$/) {
+                        count++
+                        result = card "\t" profile
+                    }
+                }
+            }
+            port = 0
+            named = 0
+        }
+        END {
+            if (count == 0) exit 1
+            if (count != 1) exit 2
+            print result
+        }
+    '
+}
+
+audio_wait_for_headset() {
+    local result status i
+    # The GPU audio port may appear a little after Monado starts.
+    for ((i=0; i<10; i++)); do
+        if result=$(audio_discover); then
+            printf '%s\n' "$result"
+            return 0
+        else
+            status=$?
+            if (( status == 2 )); then
+                echo "Multiple PS VR2 stereo profiles detected; specify CARD and PROFILE explicitly." >&2
+                return 1
+            fi
+        fi
+        sleep 1
+    done
+    echo "No available PS VR2 DisplayPort stereo profile detected; use explicit CARD and PROFILE if needed." >&2
+    return 1
+}
+
 audio_begin() {
-    local card=$1 profile=$2 old_profile old_default sink i
+    local card=$1 profile=$2 old_profile old_default sink i detected
+    command -v pactl >/dev/null || { echo "Headset audio requires pactl." >&2; return 1; }
+    if [[ "$card" == auto ]]; then
+        detected=$(audio_wait_for_headset) || return 1
+        IFS=$'\t' read -r card profile <<< "$detected"
+        echo "Detected PS VR2 audio: $card $profile"
+    fi
     [[ "$card" == alsa_card.* && "$profile" =~ ^output:hdmi-stereo(-extra[0-9]+)?$ ]] ||
         { echo "Headset audio requires an ALSA card and HDMI stereo profile." >&2; return 1; }
-    command -v pactl >/dev/null || { echo "Headset audio requires pactl." >&2; return 1; }
     old_profile=$(audio_profile "$card") ||
         { echo "Could not find audio card: $card" >&2; return 1; }
     old_default=$(pactl get-default-sink) ||
