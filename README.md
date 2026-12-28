@@ -248,8 +248,8 @@ Running the command again exchanges them back; neither copy is deleted.
 The hardware launch still needs a smoke test after each exchange.
 
 The manual atomic exchange and launch were verified on the reference Steam
-Machine. The installer wrapper passed mocked transaction tests but needs
-a hardware test. Use `bash tests/rollback.sh` for the non-root checks.
+Machine. The installer wrapper passed mocked transaction tests and hardware testing
+on the reference Steam Machine, including exchanging both directions. Use `bash tests/rollback.sh` for the non-root checks.
 
 This is a same-SteamOS-build recovery mechanism, not an OS downgrade or
 an automated upgrade system. When SteamOS updates, prepare a new compatible
@@ -274,7 +274,7 @@ The existing `--deploy` still refuses to overwrite an active installation.
 - [x] Launch Elite in VR with the independently built standalone runtime on SteamOS (initial deployment required a manual executable-permission repair).
 - [x] Retest deployment, host linkage and hardware launch with the corrected installer.
 - [x] Validate a manual same-build atomic runtime exchange and hardware launch.
-- [ ] Hardware-test the guarded installer rollback command.
+- [x] Hardware-test the guarded installer rollback command.
 - [ ] Validate a fresh rebuild and upgrade across a SteamOS update.
 - [x] Verify PSVR2 earbud audio and document manual DisplayPort profile selection.
 - [x] Hardware-test opt-in launcher audio switching and restoration.
