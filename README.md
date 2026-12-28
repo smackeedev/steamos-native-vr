@@ -13,7 +13,7 @@ The manual base installation and an independently built, standalone base runtime
 | Runtime | Native upstream Monado | Native DriverKit-based Monado |
 | Elite bridge | xrizer (OpenVR → OpenXR) | ED-UP native OpenXR |
 | PSVR2 passthrough | Not configured | Investigate DriverKit support |
-| Headset audio | DisplayPort playback manually verified; optional launcher routing pending hardware retest | Reuse validated base audio setup |
+| Headset audio | DisplayPort playback, automatic detection and exit restoration verified | Reuse validated base audio setup |
 | Installation | Standalone deployment and hardware launch verified on the reference Steam Machine | Not yet verified |
 
 Base runtime path:
@@ -212,8 +212,9 @@ startup failure, or a handled interrupt. This can temporarily affect other
 applications using the same audio card; the default launcher remains
 unchanged without this flag. No sudo, extra packages, or system
 configuration files are required. The convenience wrapper and automatic discovery have passed mock tests,
-including missing and ambiguous headset outputs; in-game automatic selection
-and restoration still require testing.
+including missing and ambiguous headset outputs. Automatic headset playback
+and restoration to TV audio were also confirmed on the reference hardware
+by launching Elite and playing a browser video after it exited.
 A hard kill or power loss may prevent restoration. To manually restore the
 TV profile on the reference machine:
 
@@ -243,7 +244,7 @@ an actual sound device.
 - [x] Retest deployment, host linkage and hardware launch with the corrected installer.
 - [ ] Validate a fresh side-by-side base install and safe upgrade/rollback.
 - [x] Verify PSVR2 earbud audio and document manual DisplayPort profile selection.
-- [ ] Hardware-test opt-in launcher audio switching and restoration.
+- [x] Hardware-test opt-in launcher audio switching and restoration.
 - [ ] Implement an isolated experimental DriverKit profile.
 - [ ] Test passthrough and ED-UP without xrizer.
 - [ ] Document performance, supported SteamOS versions, and known issues for community testing.
