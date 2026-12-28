@@ -13,7 +13,7 @@ The manual base installation and an independently built, standalone base runtime
 | Runtime | Native upstream Monado | Native DriverKit-based Monado |
 | Elite bridge | xrizer (OpenVR → OpenXR) | ED-UP native OpenXR |
 | PSVR2 passthrough | Not configured | Investigate DriverKit support |
-| Headset audio | Not configured | Reuse validated base audio setup |
+| Headset audio | DisplayPort playback manually verified; optional launcher routing pending hardware retest | Reuse validated base audio setup |
 | Installation | Standalone deployment and hardware launch verified on the reference Steam Machine | Not yet verified |
 
 Base runtime path:
@@ -170,6 +170,49 @@ If the compositor initializes with REALTIME Vulkan queue priority, the launcher 
 
 The reference profile requests display mode index 2 (89.91 Hz on this particular system) and render scale 130%. Other hardware may require a different mode. Use `--mode INDEX` and `--render-scale PERCENT` to override these settings. If you already use a different working mode or render scale, pass that value explicitly.
 
+## PSVR2 earbud audio
+
+On the reference Steam Machine, the PSVR2 USB audio device provides microphone
+capture only. The earbud playback connection is exposed by the GPU's
+DisplayPort audio device. Inspect connected audio displays with:
+
+```bash
+grep -H -E 'monitor_present|eld_valid|monitor_name|connection_type' /proc/asound/card*/eld*
+pactl list cards | grep -E 'Name:|Active Profile:|output:hdmi-stereo'
+```
+
+The reference machine reports `PS VR2` on the fourth GPU audio profile
+(`output:hdmi-stereo-extra3`). Manually selecting this profile while Elite
+was running produced working earbud audio. Card names and profile numbering
+can differ on other machines; identify the headset before selecting it.
+Remove the earbuds before initially switching and verify a low, comfortable
+volume in your desktop audio settings.
+
+For the reference machine, the optional launcher integration is:
+
+```bash
+./scripts/launch-elite.sh --headset-audio \
+  alsa_card.pci-0000_03_00.1 output:hdmi-stereo-extra3
+```
+
+The launcher switches the explicitly requested GPU audio card profile and
+default sink after Monado initializes, before starting Elite. It saves the
+prior profile and default sink and attempts to restore both on normal exit,
+startup failure, or a handled interrupt. This can temporarily affect other
+applications using the same audio card; the default launcher remains
+unchanged without this flag. No sudo, extra packages, or system
+configuration files are required. The convenience wrapper has passed mock
+tests; in-game automatic selection and restoration still require testing.
+A hard kill or power loss may prevent restoration. To manually restore the
+TV profile on the reference machine:
+
+```bash
+pactl set-card-profile alsa_card.pci-0000_03_00.1 output:hdmi-stereo
+```
+
+Run `bash tests/audio.sh` to test session audio logic without accessing
+an actual sound device.
+
 ## Known issues under investigation
 
 - During the first standalone gameplay test, returning to the ship after walking on foot in Odyssey caused severe VR lag. The cause has not been established. [xrizer issue #389](https://github.com/Supreeeme/xrizer/issues/389) describes a potentially related OpenXR session-state problem on ship/on-foot transitions (different reported symptoms); this is not a confirmed diagnosis.
@@ -188,7 +231,8 @@ The reference profile requests display mode index 2 (89.91 Hz on this particular
 - [x] Launch Elite in VR with the independently built standalone runtime on SteamOS (initial deployment required a manual executable-permission repair).
 - [x] Retest deployment, host linkage and hardware launch with the corrected installer.
 - [ ] Validate a fresh side-by-side base install and safe upgrade/rollback.
-- [ ] Enable PSVR2 earbud audio and document the validated steps.
+- [x] Verify PSVR2 earbud audio and document manual DisplayPort profile selection.
+- [ ] Hardware-test opt-in launcher audio switching and restoration.
 - [ ] Implement an isolated experimental DriverKit profile.
 - [ ] Test passthrough and ED-UP without xrizer.
 - [ ] Document performance, supported SteamOS versions, and known issues for community testing.
