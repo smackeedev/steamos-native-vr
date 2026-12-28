@@ -16,6 +16,7 @@ Usage: ./install.sh [--profile base|experimental] ACTION [--jobs N]
   --build-monado  Compile and stage Monado inside that root (requires sudo to mount).
   --build-xrizer  Compile and stage xrizer, adding Rust/Clang only to the build root.
   --deploy        Install and verify the standalone root-owned base runtime.
+  --rollback      Atomically exchange base and base.known-good on the same SteamOS build.
 
 Only the base profile supports build and deployment actions.
 USAGE
@@ -25,7 +26,7 @@ while (($#)); do
     case "$1" in
         --profile) (($# >= 2)) || die "--profile requires a value"; profile=$2; shift 2 ;;
         --jobs) (($# >= 2)) || die "--jobs requires a value"; jobs=$2; shift 2 ;;
-        --dry-run|--fetch|--prepare|--build-monado|--build-xrizer|--deploy)
+        --dry-run|--fetch|--prepare|--build-monado|--build-xrizer|--deploy|--rollback)
             [[ -z "$action" ]] || die "choose exactly one action"
             action=$1; shift ;;
         -h|--help) usage; exit 0 ;;
@@ -36,7 +37,7 @@ case "$profile" in base|experimental) ;; *) die "unknown profile: $profile" ;; e
 if [[ -n "$jobs" && ! "$jobs" =~ ^[1-9][0-9]*$ ]]; then
     die "--jobs must be a positive integer"
 fi
-[[ -n "$action" ]] || die "choose --dry-run, --fetch, --prepare, --build-monado, --build-xrizer, or --deploy"
+[[ -n "$action" ]] || die "choose --dry-run, --fetch, --prepare, --build-monado, --build-xrizer, --deploy, or --rollback"
 if [[ "$action" != --dry-run ]]; then
     [[ "$profile" == base ]] || die "the experimental profile is not implemented"
     [[ -z "$jobs" || "$action" == --build-monado || "$action" == --build-xrizer ]] || die "--jobs applies only to --dry-run or a build action"
@@ -46,6 +47,7 @@ if [[ "$action" != --dry-run ]]; then
         --build-monado) exec "$root/scripts/build-monado.sh" "$jobs" ;;
         --build-xrizer) exec "$root/scripts/build-xrizer.sh" "$jobs" ;;
         --deploy) exec "$root/scripts/deploy-base.sh" ;;
+        --rollback) exec /usr/bin/bash "$root/scripts/rollback-base.sh" ;;
         --prepare)
             echo "Preparing a separate root-owned build environment under /home/steamos-native-vr/build-roots."
             echo "This downloads packages and needs sudo. Your host packages and existing VR runtime will not be replaced."
