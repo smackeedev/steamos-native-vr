@@ -225,6 +225,37 @@ pactl set-card-profile alsa_card.pci-0000_03_00.1 output:hdmi-stereo
 Run `bash tests/audio.sh` to test session audio logic without accessing
 an actual sound device.
 
+## Same-build runtime rollback
+
+The launcher and Steam launch options always point at
+`/home/steamos-native-vr/runtime/base`. A previous installation may be
+retained at `/home/steamos-native-vr/runtime/base.known-good` after moving
+the old protected runtime aside and deploying a replacement. Do not launch
+the backup directly; its service RPATH targets the active prefix.
+
+With Elite, Monado, and SteamVR stopped, run:
+
+```bash
+./install.sh --profile base --rollback
+```
+
+The command requests sudo, checks protected ownership, file capabilities,
+SteamOS build ID, recorded glibc and gcc-libs versions, and runtime structure
+for both directories. It uses GNU `mv --exchange --no-copy` to atomically
+exchange the directories, then checks the activated runtime's host linkage.
+If post-exchange validation fails, it attempts to exchange them back.
+Running the command again exchanges them back; neither copy is deleted.
+The hardware launch still needs a smoke test after each exchange.
+
+The manual atomic exchange and launch were verified on the reference Steam
+Machine. The installer wrapper passed mocked transaction tests but needs
+a hardware test. Use `bash tests/rollback.sh` for the non-root checks.
+
+This is a same-SteamOS-build recovery mechanism, not an OS downgrade or
+an automated upgrade system. When SteamOS updates, prepare a new compatible
+build root and rebuild the runtime; older builds might not be ABI-compatible.
+The existing `--deploy` still refuses to overwrite an active installation.
+
 ## Known issues under investigation
 
 - During the first standalone gameplay test, returning to the ship after walking on foot in Odyssey caused severe VR lag. The cause has not been established. [xrizer issue #389](https://github.com/Supreeeme/xrizer/issues/389) describes a potentially related OpenXR session-state problem on ship/on-foot transitions (different reported symptoms); this is not a confirmed diagnosis.
@@ -242,7 +273,9 @@ an actual sound device.
 - [x] Implement protected standalone base deployment.
 - [x] Launch Elite in VR with the independently built standalone runtime on SteamOS (initial deployment required a manual executable-permission repair).
 - [x] Retest deployment, host linkage and hardware launch with the corrected installer.
-- [ ] Validate a fresh side-by-side base install and safe upgrade/rollback.
+- [x] Validate a manual same-build atomic runtime exchange and hardware launch.
+- [ ] Hardware-test the guarded installer rollback command.
+- [ ] Validate a fresh rebuild and upgrade across a SteamOS update.
 - [x] Verify PSVR2 earbud audio and document manual DisplayPort profile selection.
 - [x] Hardware-test opt-in launcher audio switching and restoration.
 - [ ] Implement an isolated experimental DriverKit profile.
