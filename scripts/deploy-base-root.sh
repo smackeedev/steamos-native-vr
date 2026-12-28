@@ -20,6 +20,25 @@ verify_tree() {
     done < <(find -P "$tree" -type l -print0)
 }
 
+# Copy without inheriting ownership, modes, ACLs or capabilities. GNU cp
+# with --no-preserve=mode creates regular files as 0644 even if the source
+# was executable; restore only the intended execute bits, never set-ID bits.
+copy_runtime_tree() {
+    local source=$1 dest=$2 original relative installed resolved
+    verify_tree "$source"
+    cp -a --no-preserve=ownership,mode,xattr,context -- "$source/." "$dest/"
+    verify_tree "$dest"
+    while IFS= read -r -d '' original; do
+        relative=${original#"$source/"}
+        installed="$dest/$relative"
+        [[ -f "$installed" && ! -L "$installed" ]] ||
+            die "expected copied executable: $installed"
+        resolved=$(realpath -e -- "$installed") || die "cannot resolve copied executable: $installed"
+        [[ "$resolved" == "$installed" ]] || die "copied executable traverses a symlink: $installed"
+        chmod 0755 -- "$installed"
+    done < <(find -P "$source" -type f -perm /111 -print0)
+}
+
 protect_tree() {
     local tree=$1 bad
     chown -hR root:root -- "$tree"
@@ -123,10 +142,10 @@ main() {
 
     # Copy objects, never preserve source ownership or extended attributes.
     # The new directory is root-owned and initially accessible only to root.
-    cp -a --no-preserve=ownership,mode,xattr,context -- "$monado/." "$candidate/"
+    copy_runtime_tree "$monado" "$candidate"
     [[ ! -e "$candidate/xrizer" && ! -L "$candidate/xrizer" ]] || die "unexpected xrizer path in Monado stage"
     mkdir -- "$candidate/xrizer"
-    cp -a --no-preserve=ownership,mode,xattr,context -- "$xrizer/." "$candidate/xrizer/"
+    copy_runtime_tree "$xrizer" "$candidate/xrizer"
     [[ -d "$candidate/lib" && ! -L "$candidate/lib" ]] || die "missing runtime library directory"
 
     # The supplemental SONAMEs observed on the working manual install.
@@ -162,6 +181,9 @@ main() {
     check_dir "$prefix"
     check_dir "$prefix/lib"
     check_dir "$prefix/bin"
+    [[ -x "$prefix/bin/monado-service" ]] || die "installed service is not executable"
+    setpriv --reuid "$uid" --regid "$gid" --clear-groups --no-new-privs /usr/bin/test -x "$prefix/bin/monado-service" ||
+        die "installed service is not executable by the invoking user"
 
     local manifest="$prefix/share/openxr/1/openxr_monado.json"
     local library_path

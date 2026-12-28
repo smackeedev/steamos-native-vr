@@ -24,6 +24,18 @@ mkfifo "$tmp/stage/special"
 if (verify_tree "$tmp/stage") >/dev/null 2>&1; then
     echo "Special file accepted!" >&2; exit 1
 fi
+# Regression: cp without mode preservation produces 0644 even for an
+# executable source. The copy helper must explicitly restore execute bits,
+# but must not copy special bits, group/other writes or file capabilities.
+mkdir -p "$tmp/copy-source/bin" "$tmp/copy-dest"
+touch "$tmp/copy-source/bin/service" "$tmp/copy-source/data"
+chmod 4755 "$tmp/copy-source/bin/service"
+chmod 0644 "$tmp/copy-source/data"
+copy_runtime_tree "$tmp/copy-source" "$tmp/copy-dest"
+[[ "$(stat -c %a "$tmp/copy-dest/bin/service")" == 755 ]] ||
+    { echo "Copied service lost executable permission" >&2; exit 1; }
+[[ "$(stat -c %a "$tmp/copy-dest/data")" == 644 ]] ||
+    { echo "Copied data got unexpected permission" >&2; exit 1; }
 if "$root/install.sh" --profile experimental --deploy >/dev/null 2>&1; then
     echo "Experimental deployment accepted!" >&2; exit 1
 fi
