@@ -73,7 +73,7 @@ fi
     "-DCMAKE_INSTALL_PREFIX=$prefix" \
     -DCMAKE_INSTALL_LIBDIR=lib \
     "-DCMAKE_INSTALL_RPATH=$prefix/lib" \
-    -DCMAKE_EXE_LINKER_FLAGS=-Wl,--disable-new-dtags \
+    "-DCMAKE_EXE_LINKER_FLAGS=$exe_linker_flags" \
     -DXRT_BUILD_DRIVER_PSVR2=ON \
     -DXRT_BUILD_DRIVER_STEAMVR_LIGHTHOUSE=OFF \
     -DXRT_BUILD_DRIVER_WMR=OFF \

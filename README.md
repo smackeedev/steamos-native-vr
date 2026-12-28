@@ -108,8 +108,17 @@ Staging lands in `build/driverkit-edup/by-os/<SteamOS BUILD_ID>/monado/stage/`,
 with the final path `/home/steamos-native-vr/runtime/driverkit-edup` nested
 inside. The build log is saved alongside the stage as `build.log`. The
 installer verifies the required CMake switches, executable and runtime
-manifest; no host runtime is deployed or selected. The new build has not
-yet been tested on hardware; additional dependencies may be necessary.
+manifest; no host runtime is deployed or selected. The first reference build reached the
+Monado service's final link, which exposed a static-library ordering bug
+(`undefined reference to u_sink_queue_create`). The pinned DriverKit
+[source already documents this exact issue](https://github.com/mkooner/PSVR2-DriverKit/blob/8052f3ee74dfd5c44450e1ea7c8f036fe59c97a3/monado/src/xrt/auxiliary/tracking/CMakeLists.txt)
+and its GNU-toolchain Windows workaround. The standalone Linux build needs
+the same linker option (`-Wl,-u,u_sink_queue_create`), scoped only to
+DriverKit executables. The source remains pristine; no dependencies or
+features are added, and the upstream-xrizer flags remain unchanged. A
+failed build can be retried with the same build command; Ninja will reuse
+completed objects and the prior pending stage is retained for diagnosis.
+Successful DriverKit staging and hardware operation still need validation.
 
 Do not run DriverKit's full upstream installation scripts on the host:
 we are preparing our isolated native runtime, not installing its SteamVR

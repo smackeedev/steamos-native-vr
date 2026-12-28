@@ -8,9 +8,11 @@ monado_build_select /home/steamos-native-vr/runtime/base
 [[ "$(build_root_parent "$build_profile")" == /home/steamos-native-vr/build-roots ]]
 [[ "${#profile_options[@]}" == 0 && "${required_on[*]}" == XRT_FEATURE_SLAM ]]
 [[ "${#required_off[@]}" == 0 ]]
+[[ "$exe_linker_flags" == -Wl,--disable-new-dtags ]]
 monado_build_select /home/steamos-native-vr/runtime/driverkit-edup
 [[ "$build_profile" == driverkit-edup && "$guest_source" == /work/sources/driverkit/monado ]]
 [[ "$(build_root_parent "$build_profile")" == /home/steamos-native-vr/build-roots/driverkit-edup ]]
+[[ "$exe_linker_flags" == "-Wl,--disable-new-dtags -Wl,-u,u_sink_queue_create" ]]
 options=$(printf '%s\n' "${profile_options[@]}")
 for name in XRT_BUILD_DRIVER_PSSENSE XRT_HAVE_BIGCERES XRT_MODULE_CONSTELLATION_TRACKING XRT_HAVE_JPEG XRT_FEATURE_OPENXR_OVERLAY; do
     grep -Fxq -- "-D$name:BOOL=ON" <<<"$options"
@@ -24,4 +26,5 @@ fi
 # Re-select the verified profile to ensure DriverKit flags cannot leak.
 monado_build_select /home/steamos-native-vr/runtime/base
 [[ "${#profile_options[@]}" == 0 && "${required_on[*]}" == XRT_FEATURE_SLAM && "${#required_off[@]}" == 0 ]]
+[[ "$exe_linker_flags" == -Wl,--disable-new-dtags ]]
 echo 'Monado profile build configuration tests passed (no sudo).'

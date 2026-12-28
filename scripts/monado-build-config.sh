@@ -6,6 +6,7 @@ monado_build_select() {
             build_profile=upstream-xrizer
             guest_source=/work/sources/monado
             profile_options=()
+            exe_linker_flags=-Wl,--disable-new-dtags
             required_on=(XRT_FEATURE_SLAM)
             required_off=()
             ;;
@@ -29,6 +30,13 @@ monado_build_select() {
                 XRT_BUILD_DRIVER_HANDTRACKING XRT_FEATURE_OPENVR
             )
             profile_options=()
+            # DriverKit v0.6 already documents the aux_tracking ->
+            # aux_util_sink -> constellation archive cycle and fixes this
+            # exact undefined symbol on GNU-toolchain Windows. Our minimal
+            # Linux build (no SLAM/debug GUI/WMR) also exposes the cycle.
+            # Pull the queue implementation in before static archive scan.
+            # Scope the workaround to executables, not the IPC client .so.
+            exe_linker_flags="-Wl,--disable-new-dtags -Wl,-u,u_sink_queue_create"
             local option
             for option in "${required_on[@]}"; do
                 profile_options+=("-D$option:BOOL=ON")
