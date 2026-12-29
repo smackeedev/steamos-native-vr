@@ -1,31 +1,19 @@
 # Installation and runtime details
 
-For the short installation sequence, start with the [README](../README.md#quick-start). This guide explains each stage, safety guarantees and recovery procedures. Both profiles passed fresh-checkout tests on the reference machine on 2026-12-29; DriverKit remains a development profile due to its unresolved performance and tracking issues.
+For the short installation sequence, start with the [README](../README.md#quick-start). This guide explains each stage, safety guarantees and recovery procedures. Both profiles passed fresh-checkout tests on the reference machine on 2026-12-29; DriverKit remains a development profile due to its unresolved performance and tracking issues. Tests predate the change to symmetric profile directories and automatic ED-UP switching; hardware verification of those changes is pending.
 
 ## Profile names and isolation
 
-Profile IDs describe components, not stability. Each profile has its own
-configuration, workspace, runtime and log namespace. Additional combinations
-can be added without changing the names or files of already tested profiles.
+Every profile uses its own name (`upstream-xrizer` or `driverkit-edup`) in the same directory layout:
 
-| Profile | Build workspace (in this repository) | Build root parent (under /home/steamos-native-vr) | Runtime directory (under /home/steamos-native-vr/runtime) |
-| --- | --- | --- | --- |
-| `upstream-xrizer` | `build/base` | `build-roots` | `base` |
-| `driverkit-edup` | `build/driverkit-edup` | `build-roots/driverkit-edup` | `driverkit-edup` (development) |
+| Location | Path |
+| --- | --- |
+| Source and build workspace | `build/<profile>/` in the repository |
+| Root-owned build environment | `/home/steamos-native-vr/build-roots/<profile>/<SteamOS BUILD_ID>/rootfs` |
+| Root-owned native runtime | `/home/steamos-native-vr/runtime/<profile>` |
+| User logs | `${XDG_STATE_HOME:-$HOME/.local/state}/steamos-native-vr/<profile>/` |
 
-**Compatibility:** the existing `base` profile name remains an alias for
-`upstream-xrizer`, and `experimental` is an alias for `driverkit-edup`.
-The old physical `base` path, build root and existing log location remain
-unchanged for upstream-xrizer because the tested binaries and staged
-artifacts contain absolute paths. Do not rename those directories.
-A future path migration requires a fresh compatible build, not a rename.
-The default installer and launcher still select upstream-xrizer. Both profiles
-use the same per-game Steam wrapper, which must be configured once (see the [quick start](../README.md#quick-start)).
-The existing runtime and known-good copy are untouched.
-
-Both profiles share Elite's game files. The launcher verifies the ED-UP
-installation state and only runs ED-UP's own installer to switch it when
-explicitly authorized. There is no second 56 GB game installation.
+Both profiles share one Elite game installation and Steam wrapper. The launcher uses ED-UP's official installer to match the selected profile (stock for upstream-xrizer, ED-UP VR for driverkit-edup) if needed, preserving settings. No duplicate game is necessary. Ordinary launches do not update ED-UP.
 
 ## Inspect the plans
 
@@ -190,11 +178,11 @@ From your normal desktop user:
 ```
 
 The first command clones the exact pinned Monado and xrizer revisions into
-`build/base/sources/` in this repository. It does not need sudo, and refuses
+`build/upstream-xrizer/sources/` in this repository. It does not need sudo, and refuses
 to overwrite a checkout with local changes or a different revision.
 
 The second requests sudo to create an isolated, root-owned build root at
-`/home/steamos-native-vr/build-roots/<SteamOS BUILD_ID>/rootfs`.
+`/home/steamos-native-vr/build-roots/upstream-xrizer/<SteamOS BUILD_ID>/rootfs`.
 It downloads signed packages from Valve's repositories for the installed
 SteamOS version, using a separate keyring and package database. It checks
 the installed glibc and gcc-libs versions against the host before marking
@@ -213,7 +201,7 @@ After the fetch and preparation stages succeed:
 This uses sudo only for mounting the prepared root and workspace. CMake
 configuration, compilation and staging run with the invoking user's numeric
 UID/GID inside that root. The result is staged in
-`build/base/by-os/<SteamOS BUILD_ID>/monado/stage/` with the intended
+`build/upstream-xrizer/by-os/<SteamOS BUILD_ID>/monado/stage/` with the intended
 runtime path nested beneath it. The build log is saved alongside it.
 No runtime is deployed, and no scheduler capabilities are granted.
 A failed build and a previously completed stage are preserved rather than
@@ -235,7 +223,7 @@ That is a deliberate build choice; the precise feature set used for the
 original Envision-built xrizer was not recorded.
 
 The install-ready bridge directory is staged under
-`build/base/by-os/<SteamOS BUILD_ID>/xrizer/stage/`.
+`build/upstream-xrizer/by-os/<SteamOS BUILD_ID>/xrizer/stage/`.
 It contains the actual Linux vrclient library rather than a symlink pointing
 into the build root, a version file, and the generated runtime manifest.
 The manifest is not installed globally.
@@ -246,8 +234,8 @@ Once both build stages succeed, deploy the protected upstream-xrizer runtime:
 ./install.sh --profile upstream-xrizer --deploy
 ```
 
-This installs into `/home/steamos-native-vr/runtime/base`, including the
-staged xrizer bridge at `runtime/base/xrizer` and the supplemental libraries
+This installs into `/home/steamos-native-vr/runtime/upstream-xrizer`, including the
+staged xrizer bridge at `runtime/upstream-xrizer/xrizer` and the supplemental libraries
 identified in the manual reference build. The privileged deployment refuses
 an existing target, unsafe directory ownership, escaping symlinks and
 missing dependencies. It validates the service's RPATH, manifest and
@@ -279,19 +267,21 @@ Launch the verified upstream profile:
 
 ### Switching the shared Elite game between profiles
 
-Normally the launcher only verifies the current game files. Use
-`--switch-edup` to authorize switching using the launcher fetched by
-`--fetch-tools`. Supply `--edup-launcher PATH` (or export
-`EDUP_LAUNCHER`) to authorize switching with another launcher instead.
+The selected profile determines the required game state. The launcher automatically switches using the official ED-UP launcher fetched by `--fetch-tools` only when the game is in the other recognized state. Supply `--edup-launcher PATH` (or export `EDUP_LAUNCHER`) to use another trusted launcher instead. Stock upstream-only users do not need the ED-UP tools.
 
 ```bash
-./scripts/launch-elite.sh --profile upstream-xrizer --switch-edup
-./scripts/launch-elite.sh --profile driverkit-edup --switch-edup --passthrough
+./scripts/launch-elite.sh --profile upstream-xrizer
+./scripts/launch-elite.sh --profile driverkit-edup --passthrough
 ```
 
-To explicitly adopt a newer signed stable ED-UP payload, first switch
-to the stock game, then run the DriverKit first-install command with
-`--fetch-edup-payload` again. A fresh game must have been run once
+To explicitly adopt a newer signed stable ED-UP payload, close Elite and run:
+
+```bash
+./scripts/launch-elite.sh --profile upstream-xrizer --prepare-only
+./scripts/launch-elite.sh --profile driverkit-edup --fetch-edup-payload --prepare-only
+```
+
+A fresh game must have been run once
 normally through Steam to initialize the Proton prefix before ED-UP's
 official launcher can operate.
 
@@ -307,7 +297,7 @@ be updating Elite during a switch. Use `--game-dir PATH` for another Steam
 library. Add `--prepare-only` to switch or check game state without starting
 Monado and Elite. Only provide a trusted official ED-UP launcher.
 
-**Reference hardware test (2026-12-29):** the complete round trip
+**Reference hardware test (2026-12-29, before automatic switching):** the complete round trip
 `driverkit-edup → upstream-xrizer → driverkit-edup` succeeded on SteamOS
 3.9.8 (build 20261208.2), using ED-UP v0.25.2 and its Linux launcher 0.24.0.
 Both transitions verified the original OpenVR DLL checksum, and ED-UP
@@ -328,8 +318,8 @@ The corrected installer has passed deployment and an in-game hardware smoke test
 
 ### Standalone deployment policy
 
-The existing root-owned upstream-xrizer path is
-`/home/steamos-native-vr/runtime/base`. The separate DriverKit deployment path is
+The root-owned upstream-xrizer deployment path is
+`/home/steamos-native-vr/runtime/upstream-xrizer`. The separate DriverKit deployment path is
 `/home/steamos-native-vr/runtime/driverkit-edup`.
 The final deployment must verify the filesystem honors file capabilities
 and that the prefix and all library search paths are root-owned and protected
@@ -344,7 +334,7 @@ installer supports `--dry-run`, `--fetch`, `--fetch-tools`, `--prepare`, `--buil
 
 ## Test the launcher with an existing native installation
 
-The original manual reference runtime at `/var/lib/monado-native` is independent of the deployed upstream-xrizer runtime at `/home/steamos-native-vr/runtime/base`.
+The original manual reference runtime at `/var/lib/monado-native` is independent of the deployed upstream-xrizer runtime at `/home/steamos-native-vr/runtime/upstream-xrizer`.
 
 Set up the same Steam wrapper above. To launch using the original manual
 installation and an explicitly selected xrizer build instead of the project's
@@ -356,7 +346,7 @@ default deployment:
   --xrizer-dir /absolute/path/to/xrizer/target/release
 ```
 
-If the compositor initializes with REALTIME Vulkan queue priority, the launcher starts Elite. It stops its own Monado instance after the game exits or on interruption. Logs are written to `${XDG_STATE_HOME:-$HOME/.local/state}/steamos-native-vr/monado.log`. The launcher does not modify the installed runtime, change Steam launch options automatically, or change sudo configuration.
+If the compositor initializes with REALTIME Vulkan queue priority, the launcher starts Elite. It stops its own Monado instance after the game exits or on interruption. Logs are written to `${XDG_STATE_HOME:-$HOME/.local/state}/steamos-native-vr/upstream-xrizer/monado.log`. The launcher does not modify the installed runtime, change Steam launch options automatically, or change sudo configuration.
 
 The reference profile requests display mode index 2 (89.91 Hz on this particular system) and render scale 130%. Other hardware may require a different mode. Use `--mode INDEX` and `--render-scale PERCENT` to override these settings. If you already use a different working mode or render scale, pass that value explicitly.
 
@@ -418,8 +408,8 @@ an actual sound device.
 ## Same-build runtime rollback
 
 For upstream-xrizer, the default launcher and Steam launch options point at
-`/home/steamos-native-vr/runtime/base`. A previous installation may be
-retained at `/home/steamos-native-vr/runtime/base.known-good` after moving
+`/home/steamos-native-vr/runtime/upstream-xrizer`. A previous installation may be
+retained at `/home/steamos-native-vr/runtime/upstream-xrizer.known-good` after moving
 the old protected runtime aside and deploying a replacement. Do not launch
 the backup directly; its service RPATH targets the active prefix.
 
@@ -438,7 +428,9 @@ Running the command again exchanges them back; neither copy is deleted.
 The hardware launch still needs a smoke test after each exchange.
 
 The manual atomic exchange and launch were verified on the reference Steam
-Machine. The installer wrapper passed mocked transaction tests and hardware testing
+Machine with the previous upstream prefix. The renamed rollback paths still
+need a hardware retest; old runtime copies cannot be exchanged into the new
+prefix because their RPATHs differ. The installer wrapper passed mocked transaction tests and hardware testing
 on the reference Steam Machine, including exchanging both directions. Use `bash tests/rollback.sh` for the non-root checks.
 
 This is a same-SteamOS-build recovery mechanism, not an OS downgrade or
@@ -456,12 +448,13 @@ The existing `--deploy` still refuses to overwrite an active installation.
 - [x] Validate the Monado build stage on SteamOS.
 - [x] Implement independent xrizer compilation and staging.
 - [x] Validate the xrizer build stage on SteamOS.
-- [x] Implement protected standalone base deployment.
+- [x] Implement protected standalone upstream deployment.
 - [x] Launch Elite in VR with the independently built standalone runtime on SteamOS (initial deployment required a manual executable-permission repair).
 - [x] Retest deployment, host linkage and hardware launch with the corrected installer.
 - [x] Validate a manual same-build atomic runtime exchange and hardware launch.
 - [x] Hardware-test the guarded installer rollback command.
 - [x] Verify upstream-xrizer from a fresh checkout, isolated build root and new deployment on an existing SteamOS installation.
+- [ ] Rebuild and hardware-test upstream-xrizer in its new profile-specific directory; retest automatic switching and rollback.
 - [ ] Validate a fresh rebuild and upgrade across a SteamOS update.
 - [x] Verify PSVR2 earbud audio and document manual DisplayPort profile selection.
 - [x] Hardware-test opt-in launcher audio switching and restoration.

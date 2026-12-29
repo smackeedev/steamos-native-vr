@@ -1,8 +1,8 @@
 # Source from installer and launcher. Only explicitly supported profiles are allowed.
 profile_resolve() {
     case "$1" in
-        upstream-xrizer|base) printf '%s\n' upstream-xrizer ;;
-        driverkit-edup|experimental) printf '%s\n' driverkit-edup ;;
+        upstream-xrizer) printf '%s\n' upstream-xrizer ;;
+        driverkit-edup) printf '%s\n' driverkit-edup ;;
         *) return 1 ;;
     esac
 }
@@ -10,8 +10,7 @@ profile_resolve() {
 profile_list() {
     printf '%s\n' \
         'upstream-xrizer  verified on reference Steam Machine (upstream Monado + xrizer)' \
-        'driverkit-edup   development (DriverKit Monado + ED-UP, optional WayVR passthrough)' \
-        'Legacy aliases: base = upstream-xrizer; experimental = driverkit-edup'
+        'driverkit-edup   development (DriverKit Monado + ED-UP, optional WayVR passthrough)'
 }
 
 profile_select() {

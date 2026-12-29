@@ -27,15 +27,15 @@ source /etc/os-release
 # Reuse the audited root directory checks and ABI verification.
 source "$script_dir/prepare-build-root.sh"
 project=/home/steamos-native-vr
-base=$(build_root_parent "$build_profile")
-build="$base/$build_id"
+parent=$(build_root_parent "$build_profile")
+build="$parent/$build_id"
 rootfs="$build/rootfs"
-for dir in / /home "$project" "$project/build-roots" "$base" "$build" "$rootfs"; do
+for dir in / /home "$project" "$project/build-roots" "$parent" "$build" "$rootfs"; do
     check_dir "$dir"
 done
 [[ -f "$build/ready" && ! -L "$build/ready" && "$(cat "$build/ready")" == "$build_id" ]] ||
     die "build root is not ready"
-exec 9>"$base/.prepare.lock"
+exec 9>"$parent/.prepare.lock"
 flock -n 9 || die "build root is busy"
 ensure_dir "$rootfs/work"
 root_mounted=0

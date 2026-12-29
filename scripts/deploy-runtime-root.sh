@@ -76,7 +76,7 @@ verify_linkage() {
 # as arbitrary paths or read from a user-writable profile file by root.
 deployment_profile_select() {
     case "$1" in
-        upstream-xrizer) runtime_name=base; include_xrizer=1 ;;
+        upstream-xrizer) runtime_name=upstream-xrizer; include_xrizer=1 ;;
         driverkit-edup) runtime_name=driverkit-edup; include_xrizer=0 ;;
         *) return 1 ;;
     esac

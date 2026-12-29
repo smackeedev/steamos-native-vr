@@ -31,7 +31,7 @@ edup_prepare() {
         return 1
     fi
     if [[ -z "$launcher" || ! -x "$launcher" ]]; then
-        printf 'Game state is %s, but profile requires %s. Pass --switch-edup to use the fetched launcher, or --edup-launcher /absolute/path/ed-up-launcher.sh.\n' "$actual" "$expected" >&2
+        printf 'Game state is %s, but profile requires %s. Fetch the ED-UP tools with install.sh --profile driverkit-edup --fetch-tools, or pass --edup-launcher /absolute/path/ed-up-launcher.sh.\n' "$actual" "$expected" >&2
         return 1
     fi
     # Compare the original OpenVR DLL before and after each transaction.

@@ -58,13 +58,13 @@ if (fetch_checkout "$tmp/moved" "$tmp/upstream" "$rev" v0.6) >/dev/null 2>&1; th
     echo "Moved release tag unexpectedly accepted" >&2; exit 1
 fi
 [[ ! -e "$tmp/moved" ]]
-[[ "$(build_root_parent upstream-xrizer)" == /home/steamos-native-vr/build-roots ]]
+[[ "$(build_root_parent upstream-xrizer)" == /home/steamos-native-vr/build-roots/upstream-xrizer ]]
 [[ "$(build_root_parent driverkit-edup)" == /home/steamos-native-vr/build-roots/driverkit-edup ]]
-if (build_root_parent ../base) >/dev/null 2>&1; then
+if (build_root_parent ../upstream-xrizer) >/dev/null 2>&1; then
     echo "Unexpected root path accepted" >&2; exit 1
 fi
 # Verify the profile-specific dependency selection does not change the
-# tested base package set or request optional DriverKit GUI/HT components.
+# tested upstream package set or request optional DriverKit GUI/HT components.
 base_packages=$(dependency_packages upstream-xrizer 3.9)
 driverkit_packages=$(dependency_packages driverkit-edup 3.9)
 grep -Fxq 'jupiter-3.9/pipewire-jack' <<<"$base_packages"

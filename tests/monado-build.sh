@@ -3,9 +3,9 @@ set -euo pipefail
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 source "$root/scripts/monado-build-config.sh"
 source "$root/scripts/prepare-build-root.sh"
-monado_build_select /home/steamos-native-vr/runtime/base
+monado_build_select /home/steamos-native-vr/runtime/upstream-xrizer
 [[ "$build_profile" == upstream-xrizer && "$guest_source" == /work/sources/monado ]]
-[[ "$(build_root_parent "$build_profile")" == /home/steamos-native-vr/build-roots ]]
+[[ "$(build_root_parent "$build_profile")" == /home/steamos-native-vr/build-roots/upstream-xrizer ]]
 [[ "${#profile_options[@]}" == 0 && "${required_on[*]}" == XRT_FEATURE_SLAM ]]
 [[ "${#required_off[@]}" == 0 ]]
 [[ "$exe_linker_flags" == -Wl,--disable-new-dtags ]]
@@ -24,7 +24,7 @@ if monado_build_select /home/steamos-native-vr/runtime/anything-else; then
     echo 'Unexpected runtime prefix accepted' >&2; exit 1
 fi
 # Re-select the verified profile to ensure DriverKit flags cannot leak.
-monado_build_select /home/steamos-native-vr/runtime/base
+monado_build_select /home/steamos-native-vr/runtime/upstream-xrizer
 [[ "${#profile_options[@]}" == 0 && "${required_on[*]}" == XRT_FEATURE_SLAM && "${#required_off[@]}" == 0 ]]
 [[ "$exe_linker_flags" == -Wl,--disable-new-dtags ]]
 echo 'Monado profile build configuration tests passed (no sudo).'

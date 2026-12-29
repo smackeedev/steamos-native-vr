@@ -33,5 +33,5 @@ monado="$work/by-os/$BUILD_ID/monado/stage$INSTALL_PREFIX"
 [[ -x "$monado/bin/monado-service" ]] || die "run --build-monado first"
 printf 'Deploying %s runtime at %s\n' "$PROFILE_ID" "$INSTALL_PREFIX"
 printf 'The existing /var/lib/monado-native installation and SteamOS system configuration will not be modified.\n'
-sudo /usr/bin/bash "$root/scripts/deploy-base-root.sh" \
+sudo /usr/bin/bash "$root/scripts/deploy-runtime-root.sh" \
     "$work" "$BUILD_ID" "$(id -u)" "$(id -g)" "$MONADO_REV" "$bridge_rev" "$PROFILE_ID"

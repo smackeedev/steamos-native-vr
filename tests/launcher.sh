@@ -22,6 +22,7 @@ set -eu
 [[ "$1" == --store && "$2" == steam && "$3" == --game-dir && "$5" == -- ]]
 game=$4; vr="$game/Openvr/win64"
 shift 5
+printf '%s\n' "$*" >>"$game/installer-calls"
 [[ "${*: -1}" != --dry-run ]] || exit 0
 case "$1" in
     --update)
@@ -29,7 +30,7 @@ case "$1" in
         touch "$game/fetched-payload"
         ;;
     --install)
-        [[ "$2" == --scope && "$3" == vr ]]
+        [[ "$2" == --scope && "$3" == vr && -f "$game/fetched-payload" ]]
         mv "$vr/openvr_api.dll" "$vr/openvr_api_orig.dll"
         echo edup >"$vr/openvr_api.dll"
         touch "$game/d3d11.dll" "$vr/openxr_loader.dll" "$vr/edup_openxr.ini" "$game/edup.ini"
@@ -55,6 +56,61 @@ edup_prepare "$game" stock "$tmp/installer"
 touch "$game/d3d11.dll"
 [[ $(edup_state "$game") == unknown ]]
 if edup_prepare "$game" vr "$tmp/installer"; then exit 1; fi
+
+# Exercise the real launcher CLI with a fixture checkout and the managed tool
+# location. --prepare-only never starts Steam or accesses a headset. The host
+# isn't SteamOS, so supply a fixture shim path to bypass host BUILD_ID lookup.
+fixture="$tmp/checkout"
+mkdir -p "$fixture/scripts" "$fixture/profiles" "$tmp/mockbin"
+cp "$root/scripts/launch-elite.sh" "$root/scripts/profile-selection.sh" "$root/scripts/session-edup.sh" "$fixture/scripts/"
+cp "$root/profiles/"*.conf "$fixture/profiles/"
+source "$root/scripts/profile-selection.sh"
+managed=$(managed_edup_launcher "$fixture")
+for cmd in ss pgrep steam; do
+    case "$cmd" in
+        ss) status=0 ;;
+        pgrep) status=1 ;;
+        steam) status=99 ;;
+    esac
+    printf '#!/bin/bash\nexit %s\n' "$status" >"$tmp/mockbin/$cmd"
+    chmod +x "$tmp/mockbin/$cmd"
+done
+prepare_profile() {
+    local profile=$1; shift
+    local -a opts=()
+    if [[ "$profile" == driverkit-edup ]]; then opts+=(--proton-shim-dir "$tmp/shim"); fi
+    PATH="$tmp/mockbin:$PATH" EDUP_LAUNCHER= "$fixture/scripts/launch-elite.sh" \
+        --profile "$profile" --game-dir "$game" --prepare-only "${opts[@]}" "$@"
+}
+# A truly stock upstream-only user does not need the managed ED-UP launcher.
+rm "$game/d3d11.dll" "$game/fetched-payload" "$game/installer-calls"
+prepare_profile upstream-xrizer
+[[ ! -e "$game/installer-calls" ]]
+if prepare_profile driverkit-edup; then exit 1; fi
+[[ $(edup_state "$game") == stock && ! -e "$game/installer-calls" ]]
+mkdir -p "$(dirname "$managed")"
+cp "$tmp/installer" "$managed"
+# First use explicitly fetches, then installs. All later profile switches
+# use only the cached payload and do not invoke an update.
+prepare_profile driverkit-edup --fetch-edup-payload
+[[ $(edup_state "$game") == vr && -e "$game/fetched-payload" ]]
+[[ $(grep -cx -- '--update --channel stable' "$game/installer-calls") == 1 ]]
+cp "$game/installer-calls" "$tmp/previous-calls"
+prepare_profile driverkit-edup
+cmp "$game/installer-calls" "$tmp/previous-calls"
+if prepare_profile driverkit-edup --fetch-edup-payload; then exit 1; fi
+cmp "$game/installer-calls" "$tmp/previous-calls"
+prepare_profile upstream-xrizer
+[[ $(edup_state "$game") == stock && -e "$game/edup.ini" ]]
+prepare_profile driverkit-edup
+[[ $(edup_state "$game") == vr && $(grep -cx -- '--update --channel stable' "$game/installer-calls") == 1 ]]
+prepare_profile upstream-xrizer
+[[ $(edup_state "$game") == stock && $(cat "$vr/openvr_api.dll") == 'stock DLL' ]]
+# Refuse unexpected files without running any installer operation.
+touch "$game/d3d11.dll"
+cp "$game/installer-calls" "$tmp/previous-calls"
+if prepare_profile driverkit-edup; then exit 1; fi
+cmp "$game/installer-calls" "$tmp/previous-calls"
 
 # Mock Steam command while preserving argument boundaries, including spaces.
 session=$(mktemp -d "$XDG_RUNTIME_DIR/steamos-native-vr.XXXXXX")

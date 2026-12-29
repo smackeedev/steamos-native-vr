@@ -15,7 +15,7 @@ stage_name=$7
 [[ "$uid" =~ ^[1-9][0-9]*$ && "$gid" =~ ^[1-9][0-9]*$ ]] || die "invalid build identity"
 [[ "$uid" == "${SUDO_UID:-}" && "$gid" == "${SUDO_GID:-}" ]] || die "build user must be the invoking sudo user"
 [[ "$build_id" =~ ^[a-zA-Z0-9][a-zA-Z0-9._-]*$ && "$jobs" =~ ^[1-9][0-9]*$ ]] || die "invalid build ID or job count"
-[[ "$prefix" == /home/steamos-native-vr/runtime/base ]] || die "unexpected runtime prefix"
+[[ "$prefix" == /home/steamos-native-vr/runtime/upstream-xrizer ]] || die "unexpected runtime prefix"
 [[ "$stage_name" =~ ^stage\.pending\.[a-zA-Z0-9]+$ ]] || die "invalid staging directory"
 [[ "$work" == /* && -d "$work" && ! -L "$work" && "$(stat -c %u -- "$work")" == "$uid" ]] ||
     die "workspace must be an absolute directory owned by the invoking user"
@@ -25,15 +25,15 @@ source /etc/os-release
 script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 source "$script_dir/prepare-build-root.sh"
 project=/home/steamos-native-vr
-base="$project/build-roots"
-build="$base/$build_id"
+parent=$(build_root_parent upstream-xrizer)
+build="$parent/$build_id"
 rootfs="$build/rootfs"
-for dir in / /home "$project" "$base" "$build" "$rootfs"; do
+for dir in / /home "$project" "$project/build-roots" "$parent" "$build" "$rootfs"; do
     check_dir "$dir"
 done
 [[ -f "$build/ready" && ! -L "$build/ready" && "$(cat "$build/ready")" == "$build_id" ]] ||
     die "build root is not ready"
-exec 9>"$base/.prepare.lock"
+exec 9>"$parent/.prepare.lock"
 flock -n 9 || die "build root is busy"
 ensure_dir "$rootfs/work"
 root_mounted=0

@@ -14,7 +14,6 @@ passthrough=0
 wayvr=''
 proton_shim=''
 edup_launcher=${EDUP_LAUNCHER:-}
-switch_edup=0
 fetch_edup_payload=0
 game_dir="$HOME/.local/share/Steam/steamapps/common/Elite Dangerous/Products/elite-dangerous-odyssey-64"
 prepare_only=0
@@ -28,11 +27,11 @@ Usage: ./scripts/launch-elite.sh [--profile PROFILE] [--prefix PATH] [--mode IND
        ./scripts/launch-elite.sh --print-steam-options
 
 Default profile: upstream-xrizer. Set the printed Steam launch options once for both profiles.
---switch-edup authorizes changing the game using the fetched official ED-UP launcher.
---edup-launcher PATH overrides the managed launcher and authorizes switching.
-  Alternatively set EDUP_LAUNCHER. Neither option requests a patch upgrade or purge.
+Selecting a profile automatically installs/uninstalls ED-UP VR as needed (settings retained).
+--edup-launcher PATH overrides the fetched launcher; alternatively set EDUP_LAUNCHER.
+  Ordinary profile launches never request a patch update or purge settings.
 --fetch-edup-payload explicitly downloads the current signed stable patch using ED-UP
-  before a DriverKit install. Use with --switch-edup on the first run; ordinary launches never update.
+  before a DriverKit install. Use on the first run; ordinary launches never update.
 --game-dir PATH selects the Elite product directory (default Steam library).
 --prepare-only switches/verifies ED-UP state without starting VR.
 --proton-shim-dir PATH overrides the DriverKit build's Proton VR shim directory.
@@ -72,7 +71,6 @@ while (($#)); do
                 (($# >= 3)) || die "$1 requires CARD and PROFILE"
                 audio_card=$2; audio_profile_name=$3; shift 3
             fi ;;
-        --switch-edup) switch_edup=1; shift ;;
         --fetch-edup-payload) fetch_edup_payload=1; shift ;;
         --passthrough) passthrough=1; shift ;;
         --prepare-only) prepare_only=1; shift ;;
@@ -157,16 +155,14 @@ fi
 if [[ -n "$edup_launcher" && "$edup_launcher" != /* ]]; then
     die "--edup-launcher must be an absolute path"
 fi
-# Don't mutate game files without explicit authorization. A normal launch
-# of the already-selected profile works even when its installer is absent.
-if ((switch_edup)); then
-    edup_launcher=${edup_launcher:-$(managed_edup_launcher "$root")}
-    [[ -x "$edup_launcher" ]] || die "ED-UP launcher is missing: $edup_launcher (run install.sh --profile driverkit-edup --fetch-tools)"
-fi
+# Selecting the profile determines the required ED-UP scope. Resolve the
+# managed launcher path without demanding its existence when no switch is
+# needed (a stock upstream-only user does not need the ED-UP tools).
+edup_launcher=${edup_launcher:-$(managed_edup_launcher "$root")}
 source "$root/scripts/session-edup.sh"
 if ((fetch_edup_payload)); then
     [[ -n "$edup_launcher" && -x "$edup_launcher" ]] ||
-        die "--fetch-edup-payload requires --switch-edup or an explicit --edup-launcher"
+        die "ED-UP launcher missing: $edup_launcher (run install.sh --profile driverkit-edup --fetch-tools)"
     # Only download before a stock-to-VR transition. Updating an installed
     # mod in place is a separate operation; do not claim an update occurred
     # when edup_prepare would simply recognize an already-installed scope.

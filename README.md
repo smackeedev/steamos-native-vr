@@ -12,9 +12,9 @@ Build and run Monado directly on SteamOS for PSVR2 and Elite Dangerous, without 
 | Passthrough | Not supported by this profile | Yes, with WayVR |
 | On-foot VR in Odyssey | Flat projection | Stereoscopic 3D |
 | Performance / tracking | Higher observed frame rate; stable tracking in reference tests | Lower observed frame rate; slight positional shifting under investigation |
-| Fresh-checkout test | Passed | Passed |
+| Fresh-checkout test | Passed before path migration; retest pending | Passed |
 
-Both profiles were built from scratch and played successfully on one AMD-powered Steam Machine running SteamOS 3.9.8 (build `20261208.2`, December 29, 2026). The clean test started with a fresh repository checkout and separate new build roots and runtimes. The existing SteamOS installation, Steam game installation and Proton prefix were retained (ED-UP switched the game DLLs normally), including prior ED-UP settings. Existing user configuration, such as WayVR settings, was not reset. This is not a factory-reset test or a claim of support for every SteamOS version or device.
+Both profiles were built from scratch and played successfully on one AMD-powered Steam Machine running SteamOS 3.9.8 (build `20261208.2`, December 29, 2026). The clean test started with a fresh repository checkout and separate new build roots and runtimes. The existing SteamOS installation, Steam game installation and Proton prefix were retained (ED-UP switched the game DLLs normally), including prior ED-UP settings. Existing user configuration, such as WayVR settings, was not reset. This is not a factory-reset test or a claim of support for every SteamOS version or device. The later profile-directory and automatic ED-UP switching changes have passed automated tests; the new upstream prefix and simplified profile switching still need hardware retesting.
 
 ## Quick start
 
@@ -63,7 +63,7 @@ Run the command below. Copy its output into Elite Dangerous → Properties → G
 ./scripts/launch-elite.sh --profile upstream-xrizer --headset-audio auto
 ```
 
-This assumes stock game DLLs. If ED-UP VR is installed, run `./install.sh --profile driverkit-edup --fetch-tools` to obtain the switching tool, then follow [Switching profiles](#switching-profiles). You do not need to build DriverKit to remove ED-UP. If headset audio is not desired, omit `--headset-audio auto`.
+The launcher automatically removes ED-UP VR if it is installed. If ED-UP VR is present and its launcher has not been downloaded, run `./install.sh --profile driverkit-edup --fetch-tools` first. A stock upstream-only install needs no ED-UP tools. If headset audio is not desired, omit `--headset-audio auto`.
 
 ### driverkit-edup
 
@@ -87,7 +87,7 @@ With Elite closed and its stock game DLLs present:
 
 ```bash
 ./scripts/launch-elite.sh --profile driverkit-edup \
-  --switch-edup --fetch-edup-payload --prepare-only
+  --fetch-edup-payload --prepare-only
 ```
 
 The official launcher downloads the current signed stable patch and installs its VR scope. This does not launch Elite. ED-UP must support your installed game version. If ED-UP VR is already installed, skip this first-install step to keep the existing patch, or see the [update instructions](docs/installation-details.md#switching-the-shared-elite-game-between-profiles).
@@ -116,24 +116,26 @@ Both profiles share one Elite installation but use independent native runtimes. 
 ```bash
 # Switch to upstream Monado + XRizer (uninstalls ED-UP VR if needed).
 ./scripts/launch-elite.sh --profile upstream-xrizer \
-  --switch-edup --headset-audio auto
+  --headset-audio auto
 
 # After exiting Elite, switch to DriverKit + ED-UP.
 ./scripts/launch-elite.sh --profile driverkit-edup \
-  --switch-edup --passthrough --headset-audio auto
+  --passthrough --headset-audio auto
 ```
 
-`--switch-edup` explicitly authorizes ED-UP's own installer to restore or replace game DLLs, only when required. It uses the launcher downloaded by `--fetch-tools`; both profiles can access it. Normal launches do not silently switch or update ED-UP. ED-UP settings survive uninstall/reinstall; both the game directory and Proton prefix may retain configuration. To stop before starting VR, add `--prepare-only`.
+Selecting a profile automatically configures Elite's game DLLs: upstream-xrizer restores stock OpenVR, and driverkit-edup installs ED-UP VR when needed. Both use ED-UP's own installer downloaded by `--fetch-tools`. If the game already matches the profile, the installer is not run. Settings survive switching; unexpected or partial installations are refused. Ordinary launches never request a new ED-UP patch. To configure the game without starting VR, add `--prepare-only`.
 
 ## What the installer changes
 
-- **Profile build workspaces:** `build/base/` and `build/driverkit-edup/` in the checkout.
-- **Root-owned build roots:** `/home/steamos-native-vr/build-roots/`, organized by profile and SteamOS build ID.
-- **Root-owned native runtimes:** `/home/steamos-native-vr/runtime/base` and `/home/steamos-native-vr/runtime/driverkit-edup`. The historical `base` path is intentional; do not rename it because the binaries embed absolute library paths.
-- **User session:** a temporary Steam wrapper record, logs, and optional audio routing/WayVR config; the launcher stops its own services when Elite exits and attempts to restore audio.
-- **Shared game files:** only ED-UP's own explicitly authorized install/uninstall operation changes the game DLLs. No second 56 GB game copy is needed.
+- **Profile build workspaces:** `build/upstream-xrizer/` and `build/driverkit-edup/` in the checkout.
+- **Root-owned build roots:** `/home/steamos-native-vr/build-roots/<profile>/<SteamOS BUILD_ID>/rootfs`.
+- **Root-owned native runtimes:** `/home/steamos-native-vr/runtime/upstream-xrizer` and `/home/steamos-native-vr/runtime/driverkit-edup`.
+- **User session:** a temporary Steam wrapper record, logs under `${XDG_STATE_HOME:-$HOME/.local/state}/steamos-native-vr/<profile>/`, and optional audio routing/WayVR config; the launcher stops its own services when Elite exits and attempts to restore audio.
+- **Shared game files:** selecting a profile authorizes ED-UP's own installer to change the game DLLs if required. No second 56 GB game copy is needed.
 
 Compilation runs as your user inside a separate root. Privileged stages create that root, mount the build workspace, and deploy protected files with `cap_sys_nice=ep` on Monado alone. The host package database, default OpenXR runtime, system sudoers and SteamOS read-only protection are not changed. Steam's per-game launch options are configured manually as shown above.
+
+**Existing users:** if your upstream runtime was built before the directory migration, rerun its five installation steps to build it at the new prefix. Do not rename old build artifacts or runtimes: their paths are embedded. The installer leaves old files untouched; retain them until the replacement passes testing. DriverKit paths have not changed.
 
 ## More information
 

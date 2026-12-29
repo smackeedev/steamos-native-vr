@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
-source "$root/scripts/rollback-base.sh"
+source "$root/scripts/rollback-runtime.sh"
 tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
-mkdir "$tmp/base" "$tmp/base.known-good"
-printf 'original\n' > "$tmp/base/identity"
-printf 'backup\n' > "$tmp/base.known-good/identity"
+mkdir "$tmp/upstream-xrizer" "$tmp/upstream-xrizer.known-good"
+printf 'original\n' > "$tmp/upstream-xrizer/identity"
+printf 'backup\n' > "$tmp/upstream-xrizer.known-good/identity"
 # Mock exchange on hosts whose mv lacks --exchange. Real atomic exchange was
 # separately tested on the reference Steam Machine.
 exchange_dirs() {
@@ -17,15 +17,15 @@ exchange_dirs() {
 validate_active() {
     [[ ! -e "$tmp/fail" ]]
 }
-swap_and_validate "$tmp/base" "$tmp/base.known-good" 1000 1000
-[[ "$(cat "$tmp/base/identity")" == backup ]]
-[[ "$(cat "$tmp/base.known-good/identity")" == original ]]
+swap_and_validate "$tmp/upstream-xrizer" "$tmp/upstream-xrizer.known-good" 1000 1000
+[[ "$(cat "$tmp/upstream-xrizer/identity")" == backup ]]
+[[ "$(cat "$tmp/upstream-xrizer.known-good/identity")" == original ]]
 touch "$tmp/fail"
-if swap_and_validate "$tmp/base" "$tmp/base.known-good" 1000 1000; then
+if swap_and_validate "$tmp/upstream-xrizer" "$tmp/upstream-xrizer.known-good" 1000 1000; then
     echo "Unexpected successful validation" >&2; exit 1
 fi
-[[ "$(cat "$tmp/base/identity")" == backup ]]
-[[ "$(cat "$tmp/base.known-good/identity")" == original ]]
+[[ "$(cat "$tmp/upstream-xrizer/identity")" == backup ]]
+[[ "$(cat "$tmp/upstream-xrizer.known-good/identity")" == original ]]
 if bash "$root/install.sh" --profile driverkit-edup --rollback >/dev/null 2>&1; then
     echo 'Planned DriverKit rollback accepted' >&2; exit 1
 fi

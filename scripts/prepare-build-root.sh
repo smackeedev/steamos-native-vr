@@ -64,8 +64,7 @@ verify_abi() {
 # Never read a user-writable profile configuration for a root-owned path.
 build_root_parent() {
     case "$1" in
-        upstream-xrizer) printf '%s\n' /home/steamos-native-vr/build-roots ;;
-        driverkit-edup) printf '%s\n' /home/steamos-native-vr/build-roots/driverkit-edup ;;
+        upstream-xrizer|driverkit-edup) printf '%s\n' "/home/steamos-native-vr/build-roots/$1" ;;
         *) die "unsupported build-root profile: $1" ;;
     esac
 }

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Exchange two existing base runtimes; never downgrade SteamOS or rebuild.
+# Exchange two existing upstream-xrizer runtimes; never downgrade SteamOS or rebuild.
 set -euo pipefail
 umask 077
 die() { printf 'Error: %s\n' "$*" >&2; exit 1; }
@@ -98,17 +98,17 @@ main() {
         flock -n 9 || die "VR launcher is running"
         vr_stopped || die "stop Elite, Monado and SteamVR before rolling back"
         # Keep the normal user's launcher lock held until sudo returns.
-        sudo /usr/bin/bash "$script_dir/rollback-base.sh" --privileged "$(id -u)" "$(id -g)"
+        sudo /usr/bin/bash "$script_dir/rollback-runtime.sh" --privileged "$(id -u)" "$(id -g)"
         return
     fi
     [[ $# == 3 && "$1" == --privileged && "$2" =~ ^[1-9][0-9]*$ && "$3" =~ ^[1-9][0-9]*$ &&
         "$2" == "${SUDO_UID:-}" && "$3" == "${SUDO_GID:-}" ]] || die "invoke as a normal user through install.sh --rollback"
     local uid=$2 gid=$3
-    source "$script_dir/deploy-base-root.sh"
+    source "$script_dir/deploy-runtime-root.sh"
     source "$script_dir/prepare-build-root.sh"
     source /etc/os-release
     [[ "${ID:-}" == steamos && "${BUILD_ID:-}" =~ ^[a-zA-Z0-9][a-zA-Z0-9._-]*$ ]] || die "rollback requires a recognized SteamOS build"
-    local runtime=/home/steamos-native-vr/runtime active=/home/steamos-native-vr/runtime/base backup=/home/steamos-native-vr/runtime/base.known-good
+    local runtime=/home/steamos-native-vr/runtime active=/home/steamos-native-vr/runtime/upstream-xrizer backup=/home/steamos-native-vr/runtime/upstream-xrizer.known-good
     local dir tool
     for tool in mv stat flock pgrep readelf getcap pacman setpriv ldd findmnt; do
         command -v "$tool" >/dev/null || die "missing host command: $tool"

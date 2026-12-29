@@ -2,7 +2,7 @@
 # Source only; all source compilation itself is run without root privileges.
 monado_build_select() {
     case "$1" in
-        /home/steamos-native-vr/runtime/base)
+        /home/steamos-native-vr/runtime/upstream-xrizer)
             build_profile=upstream-xrizer
             guest_source=/work/sources/monado
             profile_options=()

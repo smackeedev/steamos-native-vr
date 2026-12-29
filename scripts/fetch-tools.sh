@@ -100,7 +100,7 @@ main() {
         "$WAYVR_SHA256" "$tools_dir/$WAYVR_FILENAME"
     chmod 0755 -- "$tools_dir/$WAYVR_FILENAME"
     printf 'Tools ready at %s\nNo ED-UP patch installed or updated.\n' "$tools_dir"
-    printf 'For the first installation, run launch-elite.sh --profile driverkit-edup --switch-edup --fetch-edup-payload --prepare-only\n'
+    printf 'For the first installation, run launch-elite.sh --profile driverkit-edup --fetch-edup-payload --prepare-only\n'
 }
 
 if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then main "$@"; fi
