@@ -12,9 +12,10 @@ Build and run Monado directly on SteamOS for PSVR2 and Elite Dangerous, without 
 | Passthrough | Not supported by this profile | Yes, with WayVR |
 | On-foot VR in Odyssey | Flat projection | Stereoscopic 3D |
 | Performance / tracking | Higher observed frame rate; stable tracking in reference tests | Lower observed frame rate; slight positional shifting under investigation |
-| Fresh-checkout test | Passed before path migration; retest pending | Passed |
+| Fresh-checkout test | Passed, including new prefix | Passed |
+| Post-cleanup reboot test | Passed | Passed |
 
-Both profiles were built from scratch and played successfully on one AMD-powered Steam Machine running SteamOS 3.9.8 (build `20261208.2`, December 29, 2026). The clean test started with a fresh repository checkout and separate new build roots and runtimes. The existing SteamOS installation, Steam game installation and Proton prefix were retained (ED-UP switched the game DLLs normally), including prior ED-UP settings. Existing user configuration, such as WayVR settings, was not reset. This is not a factory-reset test or a claim of support for every SteamOS version or device. The later profile-directory and automatic ED-UP switching changes have passed automated tests; the new upstream prefix and simplified profile switching still need hardware retesting.
+Both profiles were built from scratch and played successfully on one AMD-powered Steam Machine running SteamOS 3.9.8 (build `20261208.2`, December 29, 2026). The clean test started with a fresh repository checkout and separate new build roots and runtimes. The existing SteamOS installation, Steam game installation and Proton prefix were retained (ED-UP switched the game DLLs normally), including prior ED-UP settings. Existing user configuration, such as WayVR settings, was not reset. This is not a factory-reset test or a claim of support for every SteamOS version or device. The upstream runtime was subsequently rebuilt into its profile-specific prefix, and automatic profile switching passed in both directions. Both profiles also launched and worked after removing the earlier experimental installations, custom sudoers rule, Ignition compatibility driver and SteamVR Linux Fixes implicit Vulkan layer, and rebooting the reference machine. No improvement to the DriverKit/ED-UP performance issue was observed after cleanup. The new-prefix upstream rollback still needs hardware verification.
 
 ## Quick start
 

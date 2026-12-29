@@ -1,6 +1,6 @@
 # Installation and runtime details
 
-For the short installation sequence, start with the [README](../README.md#quick-start). This guide explains each stage, safety guarantees and recovery procedures. Both profiles passed fresh-checkout tests on the reference machine on 2026-12-29; DriverKit remains a development profile due to its unresolved performance and tracking issues. Tests predate the change to symmetric profile directories and automatic ED-UP switching; hardware verification of those changes is pending.
+For the short installation sequence, start with the [README](../README.md#quick-start). This guide explains each stage, safety guarantees and recovery procedures. Both profiles passed fresh-checkout tests on the reference machine on 2026-12-29; DriverKit remains a development profile due to its unresolved performance and tracking issues. The subsequent symmetric profile directories and automatic ED-UP switching also passed hardware testing, including a further test after historical experiments were removed and the machine rebooted. New-prefix rollback hardware testing remains outstanding.
 
 ## Profile names and isolation
 
@@ -307,6 +307,8 @@ in both profiles. DriverKit passthrough worked in gameplay after the
 reinstall without WayVR setup or desktop overlays. No second game
 installation, manual Steam option change, or Monado rebuild was necessary.
 
+**Post-cleanup hardware test:** the new upstream prefix and automatic profile switching succeeded on the same reference system, including after rebooting with the historical manual installations, custom sudoers rule, Ignition driver and SteamVR Linux Fixes implicit layer removed. Both profiles worked; no change in ED-UP performance was observed. Existing game/Proton settings were retained.
+
 The checksum is calculated from the DLL being preserved immediately
 before each transition, not a fixed version-specific checksum. It verifies
 a reversible file operation, not the authenticity or currency of the
@@ -454,7 +456,9 @@ The existing `--deploy` still refuses to overwrite an active installation.
 - [x] Validate a manual same-build atomic runtime exchange and hardware launch.
 - [x] Hardware-test the guarded installer rollback command.
 - [x] Verify upstream-xrizer from a fresh checkout, isolated build root and new deployment on an existing SteamOS installation.
-- [ ] Rebuild and hardware-test upstream-xrizer in its new profile-specific directory; retest automatic switching and rollback.
+- [x] Rebuild and hardware-test upstream-xrizer in its new profile-specific directory; verify automatic switching both ways.
+- [x] Retest both profiles after removing historical experimental runtimes, sudoers rule, Ignition driver and SteamVR Linux Fixes layer, and rebooting.
+- [ ] Hardware-test same-build rollback at the new upstream-xrizer prefix.
 - [ ] Validate a fresh rebuild and upgrade across a SteamOS update.
 - [x] Verify PSVR2 earbud audio and document manual DisplayPort profile selection.
 - [x] Hardware-test opt-in launcher audio switching and restoration.
