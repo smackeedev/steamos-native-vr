@@ -13,7 +13,7 @@ The manual base installation and an independently built, standalone base runtime
 | Runtime | Native upstream Monado | Native DriverKit-based Monado |
 | Elite bridge | xrizer (OpenVR → OpenXR) | ED-UP native OpenXR |
 | PSVR2 passthrough | Not configured | WayVR + DriverKit camera; verified in Elite gameplay |
-| Headset audio | DisplayPort playback, automatic detection and exit restoration verified | Reuse validated base audio setup |
+| Headset audio | DisplayPort playback, automatic detection and exit restoration verified | Headset playback verified; same optional audio helper |
 | Installation | Standalone deployment and hardware launch verified on the reference Steam Machine | Native runtime, integrated launcher and in-game passthrough verified on reference Steam Machine |
 
 `upstream-xrizer` runtime path:
@@ -140,7 +140,7 @@ It does not copy xrizer, install or enable systemd units, change the default
 OpenXR runtime, or install ED-UP. The unit files unexpectedly produced by
 the fork's staging command are excluded. As with upstream-xrizer, deployment
 refuses an existing target and retains a failed candidate for diagnosis.
-DriverKit deployment, OpenXR cubes and manual Elite launch were validated on the reference machine. The integrated launcher and in-game passthrough have also been tested. DriverKit rollback and switching the shared game back to upstream-xrizer remain outstanding.
+DriverKit deployment, OpenXR cubes and manual Elite launch were validated on the reference machine. The integrated launcher and in-game passthrough have also been tested. DriverKit rollback remains outstanding; switching the shared game in both directions has passed a hardware test.
 
 Do not run DriverKit's full upstream installation scripts on the host:
 we are preparing our isolated native runtime, not installing its SteamVR
@@ -326,6 +326,23 @@ be updating Elite during a switch. Use `--game-dir PATH` for another Steam
 library. Add `--prepare-only` to switch or check game state without starting
 Monado and Elite. Only provide a trusted official ED-UP launcher.
 
+**Reference hardware test (2026-12-29):** the complete round trip
+`driverkit-edup → upstream-xrizer → driverkit-edup` succeeded on SteamOS
+3.9.8 (build 20261208.2), using ED-UP v0.25.2 and its Linux launcher 0.24.0.
+Both transitions verified the original OpenVR DLL checksum, and ED-UP
+retained its settings (including the 2600-pixel resolution override).
+Elite launched successfully after both transitions; headset audio worked
+in both profiles. DriverKit passthrough worked in gameplay after the
+reinstall without WayVR setup or desktop overlays. No second game
+installation, manual Steam option change, or Monado rebuild was necessary.
+
+The checksum is calculated from the DLL being preserved immediately
+before each transition, not a fixed version-specific checksum. It verifies
+a reversible file operation, not the authenticity or currency of the
+backup relative to a future Steam game update. Close the game and avoid
+switching while Steam is updating it; review the installer state after
+game updates.
+
 The corrected installer has passed deployment and an in-game hardware smoke test on the reference Steam Machine. Keep a known-good runtime available for rollback until upgrade and rollback procedures have been validated.
 
 ### Standalone deployment policy
@@ -341,7 +358,7 @@ runtimes, modify the host package database, or disable read-only protection.
 Any required host integration (including device permissions) must be
 explicitly documented and separately approved. The old manual installation
 is independent of this project and is not automatically removed.
-Do not run the entire installer as root. The driverkit-edup profile still
+Do not run the entire installer as root. The driverkit-edup
 installer supports `--dry-run`, `--fetch`, `--prepare`, `--build-monado` and `--deploy`. Its game launcher is separate.
 
 ## Test the launcher with an existing native installation
@@ -452,6 +469,29 @@ The existing `--deploy` still refuses to overwrite an active installation.
 
 - During the first standalone gameplay test, returning to the ship after walking on foot in Odyssey caused severe VR lag. The cause has not been established. [xrizer issue #389](https://github.com/Supreeeme/xrizer/issues/389) describes a potentially related OpenXR session-state problem on ship/on-foot transitions (different reported symptoms); this is not a confirmed diagnosis.
 
+### DriverKit / ED-UP reference observations
+
+These are in-game overlay snapshots in a hangar, not controlled benchmarks.
+The active rendering paths and eye-resolution settings differ. They
+describe the tested profiles as configured, not a universal speed ratio.
+
+| Observation | upstream-xrizer | driverkit-edup |
+| --- | --- | --- |
+| Hangar snapshot | 42.2 FPS, GPU 100% | 22.4 FPS, GPU 72% |
+| Stationary positional tracking | No shifting observed in this test | Slight shifting observed, also seen in OpenXR cubes |
+| Headset playback | Working | Working |
+| Passthrough in gameplay | Not configured | Working |
+| On-foot stereoscopic 3D | No (flat projection) | Working, performance limited |
+
+The positional shift recurring with DriverKit and being visible outside
+Elite suggests a DriverKit-runtime/tracking-path issue, but does not
+establish a specific driver defect. The low application frame rate with
+ED-UP despite GPU headroom is also unresolved. A separate future
+`driverkit-xrizer` combination could help isolate which changes affect
+tracking and performance while testing passthrough. It is not currently
+implemented. Keep the two working profiles unchanged during future
+experiments.
+
 ## Roadmap
 
 - [x] Preserve known-good revisions and configuration.
@@ -480,7 +520,7 @@ The existing `--deploy` still refuses to overwrite an active installation.
 - [x] Manual ED-UP native OpenXR gameplay and WayVR passthrough with OpenXR cubes.
 - [x] Implement shared Steam wrapper, ED-UP state switching and opt-in passthrough.
 - [x] Hardware-test integrated DriverKit/ED-UP gameplay and unobtrusive WayVR passthrough.
-- [ ] Hardware-test ED-UP installation switching back to upstream-xrizer and back to DriverKit.
+- [x] Hardware-test ED-UP installation switching back to upstream-xrizer and back to DriverKit, including settings retention and gameplay.
 - [ ] Document performance, supported SteamOS versions, and known issues for community testing.
 
 See [the reference configuration](docs/reference-build.md) for the original build findings and safety constraints. Run `bash tests/smoke.sh`, `bash tests/launcher.sh`, `bash tests/preparation.sh` and `bash tests/deployment.sh` for the non-hardware checks.
