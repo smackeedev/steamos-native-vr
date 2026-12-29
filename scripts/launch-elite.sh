@@ -229,9 +229,16 @@ if ((passthrough)); then
     fi
     echo "Starting WayVR for PSVR2 passthrough..."
     config="${XDG_CONFIG_HOME:-$HOME/.config}/steamos-native-vr/driverkit-edup"
-    mkdir -p -- "$config"
+    conf_dir="$config/wayvr/conf.d"
+    mkdir -p -- "$conf_dir"
+    # Skip first-run onboarding without --show, which opens overlays.
+    # Keep any existing user configuration in this profile intact.
+    tutorial_conf="$conf_dir/99-native-vr.yaml"
+    if [[ ! -e "$tutorial_conf" && ! -L "$tutorial_conf" ]]; then
+        (set -o noclobber; printf 'tutorial_graduated: true\n' >"$tutorial_conf")
+    fi
     XR_RUNTIME_JSON="$manifest" XDG_CONFIG_HOME="$config" \
-        "$wayvr" --openxr --show --no-autostart </dev/null >"$logdir/wayvr.log" 2>&1 8>&- 9>&- &
+        "$wayvr" --openxr --headless --no-autostart </dev/null >"$logdir/wayvr.log" 2>&1 8>&- 9>&- &
     wayvr_pid=$!
     sleep 3
     kill -0 "$wayvr_pid" 2>/dev/null || { tail -20 "$logdir/wayvr.log" >&2; die "WayVR exited during startup"; }

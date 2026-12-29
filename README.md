@@ -12,9 +12,9 @@ The manual base installation and an independently built, standalone base runtime
 | --- | --- | --- |
 | Runtime | Native upstream Monado | Native DriverKit-based Monado |
 | Elite bridge | xrizer (OpenVR → OpenXR) | ED-UP native OpenXR |
-| PSVR2 passthrough | Not configured | WayVR + DriverKit camera; optional launch flag |
+| PSVR2 passthrough | Not configured | WayVR + DriverKit camera; verified in Elite gameplay |
 | Headset audio | DisplayPort playback, automatic detection and exit restoration verified | Reuse validated base audio setup |
-| Installation | Standalone deployment and hardware launch verified on the reference Steam Machine | Native runtime and Elite manually tested; integrated launcher hardware test pending |
+| Installation | Standalone deployment and hardware launch verified on the reference Steam Machine | Native runtime, integrated launcher and in-game passthrough verified on reference Steam Machine |
 
 `upstream-xrizer` runtime path:
 
@@ -31,7 +31,7 @@ Native Monado + PSVR2 driver
 ED-UP is not needed in `upstream-xrizer`. The `driverkit-edup` profile uses
 ED-UP's native OpenXR path (no xrizer); DriverKit's lightweight Proton VR
 shim is needed for Proton's OpenXR integration. Camera passthrough was
-tested with an OpenXR sample and WayVR. Its integrated Elite test is pending.
+verified with both an OpenXR sample and Elite gameplay using WayVR.
 
 ## Profile names and isolation
 
@@ -140,7 +140,7 @@ It does not copy xrizer, install or enable systemd units, change the default
 OpenXR runtime, or install ED-UP. The unit files unexpectedly produced by
 the fork's staging command are excluded. As with upstream-xrizer, deployment
 refuses an existing target and retains a failed candidate for diagnosis.
-DriverKit deployment, OpenXR cubes and manual Elite launch were validated on the reference machine. DriverKit rollback and the new integrated launcher hardware test remain outstanding.
+DriverKit deployment, OpenXR cubes and manual Elite launch were validated on the reference machine. The integrated launcher and in-game passthrough have also been tested. DriverKit rollback and switching the shared game back to upstream-xrizer remain outstanding.
 
 Do not run DriverKit's full upstream installation scripts on the host:
 we are preparing our isolated native runtime, not installing its SteamVR
@@ -193,14 +193,17 @@ Alternatively specify the existing executable using `--wayvr-appimage PATH`.
 ```
 
 The flag sets `PSVR2_PASSTHROUGH=1` before launching Monado, then launches
-WayVR with the profile's OpenXR manifest, `--openxr --show --no-autostart`
-and a separate config directory. Press the headset function button while
-wearing it to test passthrough, then press again to return to the game.
+WayVR with the profile's OpenXR manifest, `--openxr --headless --no-autostart`
+and a separate config directory. Headless mode avoids desktop capture and
+its screen-sharing permission dialog. The launcher creates a profile-local
+`wayvr/conf.d/99-native-vr.yaml` with `tutorial_graduated: true` if absent,
+so the first-run tutorial is skipped without showing WayVR's working set
+of overlays. Existing configuration is preserved. Press the headset function
+button while wearing it to toggle passthrough; this was verified during
+Elite gameplay on the reference machine.
 Without the flag, passthrough is off and WayVR is not started. Both services
 started by the launcher are stopped on exit. No system-wide WayVR
-installation or SteamVR is required. Verify in-game coexistence before
-relying on this feature; an OpenXR cube test alone does not establish that
-Elite and the overlay both work together.
+installation or SteamVR is required.
 
 ## Prepare an upstream-xrizer installation
 
@@ -476,7 +479,8 @@ The existing `--deploy` still refuses to overwrite an active installation.
 - [x] Validate DriverKit deployment and native runtime testing.
 - [x] Manual ED-UP native OpenXR gameplay and WayVR passthrough with OpenXR cubes.
 - [x] Implement shared Steam wrapper, ED-UP state switching and opt-in passthrough.
-- [ ] Hardware-test integrated DriverKit/ED-UP gameplay, in-game passthrough and switching back to upstream-xrizer.
+- [x] Hardware-test integrated DriverKit/ED-UP gameplay and unobtrusive WayVR passthrough.
+- [ ] Hardware-test ED-UP installation switching back to upstream-xrizer and back to DriverKit.
 - [ ] Document performance, supported SteamOS versions, and known issues for community testing.
 
 See [the reference configuration](docs/reference-build.md) for the original build findings and safety constraints. Run `bash tests/smoke.sh`, `bash tests/launcher.sh`, `bash tests/preparation.sh` and `bash tests/deployment.sh` for the non-hardware checks.
