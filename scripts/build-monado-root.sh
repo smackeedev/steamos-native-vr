@@ -107,4 +107,8 @@ done
     die "staging did not produce monado-service"
 "${guest[@]}" /usr/bin/test -r "$guest_stage$prefix/share/openxr/1/openxr_monado.json" ||
     die "staging did not produce the OpenXR manifest"
+if [[ "$build_profile" == driverkit-edup ]]; then
+    "${guest[@]}" /usr/bin/test -r "$guest_compile/proton-vr-setup/bin/linux64/vrclient.so" ||
+        die "DriverKit build did not produce the Proton VR shim"
+fi
 printf 'Monado compilation and staging completed. No runtime or host files deployed.\n'

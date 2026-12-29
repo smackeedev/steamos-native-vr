@@ -39,22 +39,12 @@ done
 if "$root/install.sh" --dry-run --jobs 0 >/dev/null 2>&1; then
     echo 'Invalid jobs accepted' >&2; exit 1
 fi
-tmp=$(mktemp -d)
-trap 'rm -rf -- "$tmp"' EXIT
-mkdir -p "$tmp/runtime/share/openxr/1" "$tmp/xrizer"
-touch "$tmp/runtime/share/openxr/1/openxr_monado.json"
-options=$("$root/scripts/launch-elite.sh" --print-steam-options --prefix "$tmp/runtime" --xrizer-dir "$tmp/xrizer")
-named_options=$("$root/scripts/launch-elite.sh" --profile upstream-xrizer --print-steam-options --prefix "$tmp/runtime" --xrizer-dir "$tmp/xrizer")
-[[ "$options" == "$named_options" ]]
-[[ "$options" == "$("$root/scripts/launch-elite.sh" --profile base --print-steam-options --prefix "$tmp/runtime" --xrizer-dir "$tmp/xrizer")" ]]
-if output=$("$root/scripts/launch-elite.sh" --profile driverkit-edup --print-steam-options --prefix "$tmp/runtime" --xrizer-dir "$tmp/xrizer" 2>&1); then
-    echo 'Development profile generated launch options' >&2; exit 1
-fi
-grep -Fq 'not runnable yet' <<<"$output"
-grep -Fq "VR_OVERRIDE=$tmp/xrizer" <<<"$options"
-grep -Fq "XR_RUNTIME_JSON=$tmp/runtime/share/openxr/1/openxr_monado.json" <<<"$options"
-grep -Fq '%command% /vr /autorun /autoquit' <<<"$options"
-if "$root/scripts/launch-elite.sh" --print-steam-options --prefix "$tmp/runtime" --xrizer-dir "$tmp/missing" >/dev/null 2>&1; then
-    echo 'Missing xrizer directory accepted' >&2; exit 1
+options=$("$root/scripts/launch-elite.sh" --print-steam-options)
+for profile in upstream-xrizer base driverkit-edup experimental; do
+    [[ "$options" == "$("$root/scripts/launch-elite.sh" --profile "$profile" --print-steam-options)" ]]
+done
+[[ "$options" == "bash $(printf '%q' "$root/scripts/steam-elite-wrapper.sh") %command%" ]]
+if "$root/scripts/launch-elite.sh" --profile upstream-xrizer --passthrough >/dev/null 2>&1; then
+    echo 'Upstream accepted DriverKit-only passthrough' >&2; exit 1
 fi
 echo 'CLI smoke checks passed (no VR hardware required).'

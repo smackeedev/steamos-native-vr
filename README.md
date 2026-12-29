@@ -12,9 +12,9 @@ The manual base installation and an independently built, standalone base runtime
 | --- | --- | --- |
 | Runtime | Native upstream Monado | Native DriverKit-based Monado |
 | Elite bridge | xrizer (OpenVR → OpenXR) | ED-UP native OpenXR |
-| PSVR2 passthrough | Not configured | Investigate DriverKit support |
+| PSVR2 passthrough | Not configured | WayVR + DriverKit camera; optional launch flag |
 | Headset audio | DisplayPort playback, automatic detection and exit restoration verified | Reuse validated base audio setup |
-| Installation | Standalone deployment and hardware launch verified on the reference Steam Machine | Not yet verified |
+| Installation | Standalone deployment and hardware launch verified on the reference Steam Machine | Native runtime and Elite manually tested; integrated launcher hardware test pending |
 
 `upstream-xrizer` runtime path:
 
@@ -28,7 +28,10 @@ Native Monado + PSVR2 driver
         PSVR2
 ```
 
-ED-UP is not needed in `upstream-xrizer`. The `driverkit-edup` goal is to use ED-UP's native OpenXR route without xrizer; passthrough support still needs to be established.
+ED-UP is not needed in `upstream-xrizer`. The `driverkit-edup` profile uses
+ED-UP's native OpenXR path (no xrizer); DriverKit's lightweight Proton VR
+shim is needed for Proton's OpenXR integration. Camera passthrough was
+tested with an OpenXR sample and WayVR. Its integrated Elite test is pending.
 
 ## Profile names and isolation
 
@@ -47,13 +50,13 @@ The old physical `base` path, build root and existing log location remain
 unchanged for upstream-xrizer because the tested binaries and staged
 artifacts contain absolute paths. Do not rename those directories.
 A future path migration requires a fresh compatible build, not a rename.
-The default installer and launcher still select upstream-xrizer, and its
-existing Steam launch options remain valid. DriverKit's new physical paths
-and separate log namespace are reserved; source fetching, build-root preparation, Monado staging and isolated deployment are implemented; gameplay is not yet supported.
+The default installer and launcher still select upstream-xrizer. Both profiles
+use the same per-game Steam wrapper, which must be configured once (see below).
+The existing runtime and known-good copy are untouched.
 
-ED-UP changes Elite game libraries, so separate runtime directories alone
-do not isolate game changes. We must validate a reversible game-side
-switching method before enabling DriverKit/ED-UP gameplay.
+Both profiles share Elite's game files. The launcher verifies the ED-UP
+installation state and only runs ED-UP's own installer to switch it when
+explicitly authorized. There is no second 56 GB game installation.
 
 ## Inspect the plans
 
@@ -137,18 +140,67 @@ It does not copy xrizer, install or enable systemd units, change the default
 OpenXR runtime, or install ED-UP. The unit files unexpectedly produced by
 the fork's staging command are excluded. As with upstream-xrizer, deployment
 refuses an existing target and retains a failed candidate for diagnosis.
-DriverKit deployment and hardware launch still need validation; rollback and
-Elite launching for this profile are not implemented.
+DriverKit deployment, OpenXR cubes and manual Elite launch were validated on the reference machine. DriverKit rollback and the new integrated launcher hardware test remain outstanding.
 
 Do not run DriverKit's full upstream installation scripts on the host:
 we are preparing our isolated native runtime, not installing its SteamVR
 integration or GUI. These stages do not modify Elite, the active OpenXR
 runtime, the existing upstream-xrizer installation or its rollback copy.
-Passthrough and ED-UP are later integration tests, not yet supported. Note
-that the pinned release's [passthrough documentation](https://github.com/mkooner/PSVR2-DriverKit/blob/8052f3ee74dfd5c44450e1ea7c8f036fe59c97a3/docs/psvr2-passthrough.md)
-requires WayVR on Linux for the headset function button; the camera feature
-is off by default. Do not assume that building Monado alone enables that
-button or Windows OpenXR access.
+### Launch DriverKit + ED-UP
+
+After deployment, follow the one-time Steam wrapper setup below. Install
+ED-UP VR using its [official launcher](https://github.com/characterecho-sean/ed-unofficial-patch/releases).
+The reference manual test used ED-UP v0.25.2 with Linux launcher 0.24.0.
+Do not install xrizer into this profile.
+
+The launcher uses the Proton shim built as part of the pinned DriverKit build:
+`build/driverkit-edup/by-os/<SteamOS BUILD_ID>/monado/compile/proton-vr-setup/bin/linux64/vrclient.so`.
+Keep that build directory, or use `--proton-shim-dir` to specify an existing
+compatible shim directory. No rebuild or deployment is required if the runtime
+and shim are already installed/built.
+
+If the game has ED-UP VR installed:
+
+```bash
+./scripts/launch-elite.sh --profile driverkit-edup
+```
+
+The default is 89.91 Hz, 130% Monado scale, compute compositor and info-level
+logs. ED-UP's own resolution override can supersede the recommended size.
+On the reference machine, 2000-pixel eye width was roughly 30 FPS in a
+hangar; 2600 was roughly 22.5 FPS with AA off. Native stereo on-foot works,
+but was slow. This is a development profile, not the recommended performance
+baseline. The launcher does not change your ED-UP settings, turn AA on/off,
+or request upgrades. Use ED-UP's official tools to update it when desired.
+
+### Optional PSVR2 passthrough
+
+DriverKit's [passthrough documentation](https://github.com/mkooner/PSVR2-DriverKit/blob/8052f3ee74dfd5c44450e1ea7c8f036fe59c97a3/docs/psvr2-passthrough.md)
+requires an overlay client such as WayVR for the Linux headset function button.
+Download the desktop x86_64 AppImage from the
+[WayVR v26.12.0 release](https://github.com/wayvr-org/wayvr/releases/tag/v26.12.0)
+and place it at:
+
+`build/driverkit-edup/tools/WayVR-v26.12.0-x86_64.AppImage`
+
+The reference release SHA-256 is
+`e169d81cca498b7c6e3561e8466dbb6879529a323f99376629326e30f7cc98a8`.
+Verify with `sha256sum` before making it executable with `chmod +x`.
+Alternatively specify the existing executable using `--wayvr-appimage PATH`.
+
+```bash
+./scripts/launch-elite.sh --profile driverkit-edup --passthrough
+```
+
+The flag sets `PSVR2_PASSTHROUGH=1` before launching Monado, then launches
+WayVR with the profile's OpenXR manifest, `--openxr --show --no-autostart`
+and a separate config directory. Press the headset function button while
+wearing it to test passthrough, then press again to return to the game.
+Without the flag, passthrough is off and WayVR is not started. Both services
+started by the launcher are stopped on exit. No system-wide WayVR
+installation or SteamVR is required. Verify in-game coexistence before
+relying on this feature; an OpenXR cube test alone does not establish that
+Elite and the overlay both work together.
 
 ## Prepare an upstream-xrizer installation
 
@@ -225,21 +277,51 @@ host linkage before granting `cap_sys_nice=ep` to the protected executable.
 A failed candidate is retained for diagnosis without intentionally retaining
 the file capability. No default SteamOS runtime or host packages are changed.
 
-After a successful deploy, generate Elite's per-game Steam launch options:
+After deployment, configure the profile-aware wrapper once for Elite Dangerous:
 
 ```bash
-./scripts/launch-elite.sh --profile upstream-xrizer --print-steam-options \
-  --prefix /home/steamos-native-vr/runtime/base \
-  --xrizer-dir /home/steamos-native-vr/runtime/base/xrizer
+./scripts/launch-elite.sh --print-steam-options
 ```
 
-Save your previous launch options for rollback, paste the new line into
-Elite Dangerous's Steam properties, and turn on the headset. Exit any other
-VR application or Monado service, then launch:
+Save your previous launch options before replacing the entire Steam launch
+options line with the printed line. It is the same for both profiles.
+The launcher writes a temporary per-session record; the wrapper uses it to
+set the runtime manifest, bridge, and Proton environment only for Elite.
+The DriverKit profile additionally sets `DXVK_NO_VR=1`, so DXVK does not
+attempt its extra OpenVR provider. Using Steam directly with the wrapper,
+without first starting a profile, fails closed; restore your previous Steam
+launch options for ordinary flat launches.
+
+Turn on the PSVR2 and exit any other Elite, SteamVR or Monado process.
+Launch the verified upstream profile:
 
 ```bash
 ./scripts/launch-elite.sh --profile upstream-xrizer
 ```
+
+### Switching the shared Elite game between profiles
+
+Normally the launcher only verifies the current game files. If the installed
+ED-UP scope needs to change, supply the path to the ED-UP Linux launcher
+explicitly (or export `EDUP_LAUNCHER` in your terminal). For example:
+
+```bash
+export EDUP_LAUNCHER="$HOME/Downloads/ed-up-launcher-linux-0.24.0/ed-up-launcher.sh"
+./scripts/launch-elite.sh --profile upstream-xrizer
+./scripts/launch-elite.sh --profile driverkit-edup --passthrough
+```
+
+Run these commands sequentially, not concurrently. The launcher invokes
+ED-UP's dry run, then its ordinary install or uninstall operation only if
+needed. It verifies installation scope, the expected files and that the
+original OpenVR DLL survives the transition byte-for-byte. It does not
+purge or modify your ED-UP configuration or duplicate the game. ED-UP VR
+remains installed after exiting DriverKit; switching back to upstream-xrizer
+uninstalls it using the installer. An unexpected/partial install or a flat
+or both scope is refused, leaving the files for inspection. Steam must not
+be updating Elite during a switch. Use `--game-dir PATH` for another Steam
+library. Add `--prepare-only` to switch or check game state without starting
+Monado and Elite. Only provide a trusted official ED-UP launcher.
 
 The corrected installer has passed deployment and an in-game hardware smoke test on the reference Steam Machine. Keep a known-good runtime available for rollback until upgrade and rollback procedures have been validated.
 
@@ -257,24 +339,20 @@ Any required host integration (including device permissions) must be
 explicitly documented and separately approved. The old manual installation
 is independent of this project and is not automatically removed.
 Do not run the entire installer as root. The driverkit-edup profile still
-supports only `--dry-run`, `--fetch`, `--prepare`, `--build-monado` and `--deploy`; the launcher rejects it before requesting any changes.
+installer supports `--dry-run`, `--fetch`, `--prepare`, `--build-monado` and `--deploy`. Its game launcher is separate.
 
 ## Test the launcher with an existing native installation
 
 The original manual reference runtime at `/var/lib/monado-native` is independent of the deployed upstream-xrizer runtime at `/home/steamos-native-vr/runtime/base`.
 
-In Steam, configure Elite Dangerous to use the installed Monado OpenXR manifest and xrizer bridge. For an existing reference installation, use this command to generate a line for Steam's launch options, substituting the actual xrizer directory:
+Set up the same Steam wrapper above. To launch using the original manual
+installation and an explicitly selected xrizer build instead of the project's
+default deployment:
 
 ```bash
-./scripts/launch-elite.sh --profile upstream-xrizer --print-steam-options \
+./scripts/launch-elite.sh --profile upstream-xrizer \
   --prefix /var/lib/monado-native \
   --xrizer-dir /absolute/path/to/xrizer/target/release
-```
-
-Paste the printed line into Elite Dangerous's Steam launch options. If the working options already match, leave them alone. Turn on the PSVR2, exit Elite and SteamVR, stop any other Monado instance, and run from the desktop session:
-
-```bash
-./scripts/launch-elite.sh --profile upstream-xrizer --prefix /var/lib/monado-native
 ```
 
 If the compositor initializes with REALTIME Vulkan queue priority, the launcher starts Elite. It stops its own Monado instance after the game exits or on interruption. Logs are written to `${XDG_STATE_HOME:-$HOME/.local/state}/steamos-native-vr/monado.log`. The launcher does not modify the installed runtime, change Steam launch options automatically, or change sudo configuration.
@@ -395,10 +473,12 @@ The existing `--deploy` still refuses to overwrite an active installation.
 - [x] Implement isolated DriverKit Monado compilation and staging.
 - [x] Validate DriverKit Monado compilation and staging on SteamOS.
 - [x] Implement isolated DriverKit deployment without xrizer.
-- [ ] Validate DriverKit deployment and native runtime testing.
-- [ ] Test passthrough and ED-UP without xrizer.
+- [x] Validate DriverKit deployment and native runtime testing.
+- [x] Manual ED-UP native OpenXR gameplay and WayVR passthrough with OpenXR cubes.
+- [x] Implement shared Steam wrapper, ED-UP state switching and opt-in passthrough.
+- [ ] Hardware-test integrated DriverKit/ED-UP gameplay, in-game passthrough and switching back to upstream-xrizer.
 - [ ] Document performance, supported SteamOS versions, and known issues for community testing.
 
-See [the reference configuration](docs/reference-build.md) for the original build findings and safety constraints. Run `bash tests/smoke.sh`, `bash tests/preparation.sh` and `bash tests/deployment.sh` for the non-hardware checks.
+See [the reference configuration](docs/reference-build.md) for the original build findings and safety constraints. Run `bash tests/smoke.sh`, `bash tests/launcher.sh`, `bash tests/preparation.sh` and `bash tests/deployment.sh` for the non-hardware checks.
 
 The project scripts are MIT-licensed. Upstream components retain their respective licenses. This is an independent project, not affiliated with Valve, Sony, Frontier or the upstream projects.
