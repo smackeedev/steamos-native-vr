@@ -29,7 +29,7 @@ for action in --build-xrizer --rollback; do
     if output=$("$root/install.sh" --profile driverkit-edup "$action" 2>&1); then
         echo "Development profile unexpectedly accepted $action" >&2; exit 1
     fi
-    grep -Fq 'supports only --dry-run, --fetch, --prepare, --build-monado and --deploy' <<<"$output"
+    grep -Fq 'supports only --dry-run, --fetch, --fetch-tools, --prepare, --build-monado and --deploy' <<<"$output"
 done
 for args in 'upstream-xrizer' '../bad'; do
     if "$root/install.sh" --profile "$args" >/dev/null 2>&1; then
@@ -46,5 +46,8 @@ done
 [[ "$options" == "bash $(printf '%q' "$root/scripts/steam-elite-wrapper.sh") %command%" ]]
 if "$root/scripts/launch-elite.sh" --profile upstream-xrizer --passthrough >/dev/null 2>&1; then
     echo 'Upstream accepted DriverKit-only passthrough' >&2; exit 1
+fi
+if "$root/install.sh" --profile upstream-xrizer --fetch-tools >/dev/null 2>&1; then
+    echo 'Upstream accepted DriverKit-only tool fetch' >&2; exit 1
 fi
 echo 'CLI smoke checks passed (no VR hardware required).'

@@ -13,6 +13,8 @@ passthrough=0
 wayvr=''
 proton_shim=''
 edup_launcher=${EDUP_LAUNCHER:-}
+switch_edup=0
+fetch_edup_payload=0
 game_dir="$HOME/.local/share/Steam/steamapps/common/Elite Dangerous/Products/elite-dangerous-odyssey-64"
 prepare_only=0
 audio_card=''
@@ -25,8 +27,11 @@ Usage: ./scripts/launch-elite.sh [--profile PROFILE] [--prefix PATH] [--mode IND
        ./scripts/launch-elite.sh --print-steam-options
 
 Default profile: upstream-xrizer. Set the printed Steam launch options once for both profiles.
---edup-launcher PATH authorizes switching the game between ED-UP VR and stock using its installer.
-  Alternatively set EDUP_LAUNCHER to the installer path. No upgrade or purge is requested.
+--switch-edup authorizes changing the game using the fetched official ED-UP launcher.
+--edup-launcher PATH overrides the managed launcher and authorizes switching.
+  Alternatively set EDUP_LAUNCHER. Neither option requests a patch upgrade or purge.
+--fetch-edup-payload explicitly downloads the current signed stable patch using ED-UP
+  before a DriverKit install. Use with --switch-edup on the first run; ordinary launches never update.
 --game-dir PATH selects the Elite product directory (default Steam library).
 --prepare-only switches/verifies ED-UP state without starting VR.
 --proton-shim-dir PATH overrides the DriverKit build's Proton VR shim directory.
@@ -66,6 +71,8 @@ while (($#)); do
                 (($# >= 3)) || die "$1 requires CARD and PROFILE"
                 audio_card=$2; audio_profile_name=$3; shift 3
             fi ;;
+        --switch-edup) switch_edup=1; shift ;;
+        --fetch-edup-payload) fetch_edup_payload=1; shift ;;
         --passthrough) passthrough=1; shift ;;
         --prepare-only) prepare_only=1; shift ;;
         --print-steam-options) print_options=1; shift ;;
@@ -88,6 +95,7 @@ fi
 case "$PROFILE_IMPLEMENTATION" in
     upstream-xrizer)
         (( ! passthrough )) && [[ -z "$wayvr$proton_shim" ]] || die "WayVR passthrough and Proton shim are DriverKit-only"
+        (( ! fetch_edup_payload )) || die "--fetch-edup-payload is DriverKit-only"
         DISPLAY_MODE=${mode_override-$DISPLAY_MODE}
         [[ "$DISPLAY_MODE" =~ ^[0-9]+$ ]] || die "invalid display mode index"
         bridge=${xrizer_dir:-$prefix/xrizer}
@@ -106,7 +114,7 @@ case "$PROFILE_IMPLEMENTATION" in
         expected_edup=vr
         if ((passthrough)); then
             wayvr=${wayvr:-$root/build/$WORKSPACE_SUBDIR/tools/$WAYVR_FILENAME}
-            [[ "$wayvr" == /* && -x "$wayvr" ]] || die "WayVR executable missing: $wayvr (pass --wayvr-appimage PATH)"
+            [[ "$wayvr" == /* && -x "$wayvr" ]] || die "WayVR executable missing: $wayvr (run install.sh --profile driverkit-edup --fetch-tools or pass --wayvr-appimage PATH)"
         elif [[ -n "$wayvr" ]]; then
             die "--wayvr-appimage requires --passthrough"
         fi
@@ -146,7 +154,23 @@ fi
 if [[ -n "$edup_launcher" && "$edup_launcher" != /* ]]; then
     die "--edup-launcher must be an absolute path"
 fi
+# Don't mutate game files without explicit authorization. A normal launch
+# of the already-selected profile works even when its installer is absent.
+if ((switch_edup)); then
+    edup_launcher=${edup_launcher:-$(managed_edup_launcher "$root")}
+    [[ -x "$edup_launcher" ]] || die "ED-UP launcher is missing: $edup_launcher (run install.sh --profile driverkit-edup --fetch-tools)"
+fi
 source "$root/scripts/session-edup.sh"
+if ((fetch_edup_payload)); then
+    [[ -n "$edup_launcher" && -x "$edup_launcher" ]] ||
+        die "--fetch-edup-payload requires --switch-edup or an explicit --edup-launcher"
+    # Only download before a stock-to-VR transition. Updating an installed
+    # mod in place is a separate operation; do not claim an update occurred
+    # when edup_prepare would simply recognize an already-installed scope.
+    [[ "$(edup_state "$game_dir")" == stock ]] ||
+        die "switch to stock first, then fetch the new ED-UP payload"
+    edup_fetch_payload "$game_dir" "$edup_launcher" 9>&- || die "ED-UP signed payload download failed"
+fi
 edup_prepare "$game_dir" "$expected_edup" "$edup_launcher" 9>&- || die "ED-UP preparation failed"
 (( ! prepare_only )) || exit 0
 

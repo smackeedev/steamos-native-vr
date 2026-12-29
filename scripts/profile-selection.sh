@@ -21,3 +21,11 @@ profile_select() {
     source "$repo/profiles/$canonical.conf" || return 1
     [[ "$PROFILE_ID" == "$canonical" ]]
 }
+
+# Both profiles may need the DriverKit tool when switching the shared game.
+# Use a subshell so selecting its paths cannot overwrite the active profile.
+managed_edup_launcher() (
+    local repo=$1
+    profile_select "$repo" driverkit-edup || return 1
+    printf '%s\n' "$repo/build/$WORKSPACE_SUBDIR/tools/ed-up-launcher-linux-$EDUP_LAUNCHER_VERSION/ed-up-launcher.sh"
+)

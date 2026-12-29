@@ -30,7 +30,7 @@ edup_prepare() {
         return 1
     fi
     if [[ -z "$launcher" || ! -x "$launcher" ]]; then
-        printf 'Game state is %s, but profile requires %s. Pass --edup-launcher /absolute/path/ed-up-launcher.sh to authorize the switch.\n' "$actual" "$expected" >&2
+        printf 'Game state is %s, but profile requires %s. Pass --switch-edup to use the fetched launcher, or --edup-launcher /absolute/path/ed-up-launcher.sh.\n' "$actual" "$expected" >&2
         return 1
     fi
     local vr="$game/Openvr/win64"
@@ -57,4 +57,12 @@ edup_prepare() {
         echo 'Original OpenVR DLL checksum did not match; inspect ED-UP backups before launching.' >&2; return 1;
     }
     printf 'ED-UP game state: %s; original OpenVR DLL checksum verified.\n' "$expected"
+}
+
+# Official --update adopts a signed patch into the Proton prefix's cache;
+# it does not touch the game's DLLs. Only call when explicitly requested.
+edup_fetch_payload() {
+    local game=$1 launcher=$2
+    echo "Fetching current signed stable ED-UP payload using the official launcher..."
+    "$launcher" --store steam --game-dir "$game" -- --update --channel stable
 }

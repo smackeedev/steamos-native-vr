@@ -14,13 +14,14 @@ Usage: ./install.sh [--profile PROFILE] ACTION [--jobs N]
 
   --dry-run   Print the proposed configuration without making changes.
   --fetch     Fetch exact upstream source revisions (no sudo).
+  --fetch-tools   Fetch pinned ED-UP launcher and WayVR (DriverKit only, no sudo).
   --prepare   Bootstrap a separate SteamOS build root (requires sudo).
   --build-monado  Compile and stage Monado inside that root (requires sudo to mount).
   --build-xrizer  Compile and stage xrizer, adding Rust/Clang only to the build root.
   --deploy        Install and verify the selected standalone root-owned runtime.
   --rollback      Atomically exchange base and base.known-good on the same SteamOS build.
 
-Default profile: upstream-xrizer. driverkit-edup supports --dry-run, --fetch, --prepare, --build-monado and --deploy only.
+Default profile: upstream-xrizer. driverkit-edup supports --dry-run, --fetch, --fetch-tools, --prepare, --build-monado and --deploy only.
 Legacy aliases base and experimental still work.
 USAGE
 }
@@ -33,7 +34,7 @@ while (($#)); do
     case "$1" in
         --profile) (($# >= 2)) || die "--profile requires a value"; profile=$2; shift 2 ;;
         --jobs) (($# >= 2)) || die "--jobs requires a value"; jobs=$2; shift 2 ;;
-        --dry-run|--fetch|--prepare|--build-monado|--build-xrizer|--deploy|--rollback)
+        --dry-run|--fetch|--fetch-tools|--prepare|--build-monado|--build-xrizer|--deploy|--rollback)
             [[ -z "$action" ]] || die "choose exactly one action"
             action=$1; shift ;;
         -h|--help) usage; exit 0 ;;
@@ -44,14 +45,14 @@ profile_select "$root" "$profile" || die "unknown profile: $profile"
 if [[ -n "$jobs" && ! "$jobs" =~ ^[1-9][0-9]*$ ]]; then
     die "--jobs must be a positive integer"
 fi
-[[ -n "$action" ]] || die "choose --dry-run, --fetch, --prepare, --build-monado, --build-xrizer, --deploy, or --rollback"
+[[ -n "$action" ]] || die "choose --dry-run, --fetch, --fetch-tools, --prepare, --build-monado, --build-xrizer, --deploy, or --rollback"
 if [[ "$action" != --dry-run ]]; then
     case "$PROFILE_IMPLEMENTATION" in
-        upstream-xrizer) ;;
+        upstream-xrizer) [[ "$action" != --fetch-tools ]] || die "--fetch-tools is DriverKit-only" ;;
         driverkit-edup)
             case "$action" in
-                --fetch|--prepare|--build-monado|--deploy) ;;
-                *) die "profile $PROFILE_ID supports only --dry-run, --fetch, --prepare, --build-monado and --deploy at this stage" ;;
+                --fetch|--fetch-tools|--prepare|--build-monado|--deploy) ;;
+                *) die "profile $PROFILE_ID supports only --dry-run, --fetch, --fetch-tools, --prepare, --build-monado and --deploy at this stage" ;;
             esac ;;
         *) die "unsupported profile implementation" ;;
     esac
@@ -59,6 +60,7 @@ if [[ "$action" != --dry-run ]]; then
     ((EUID != 0)) || die "run install.sh as your normal user, not root"
     case "$action" in
         --fetch) exec "$root/scripts/fetch-sources.sh" "$PROFILE_ID" ;;
+        --fetch-tools) exec "$root/scripts/fetch-tools.sh" ;;
         --build-monado) exec "$root/scripts/build-monado.sh" "$jobs" "$PROFILE_ID" ;;
         --build-xrizer) exec "$root/scripts/build-xrizer.sh" "$jobs" ;;
         --deploy) exec "$root/scripts/deploy-base.sh" "$PROFILE_ID" ;;

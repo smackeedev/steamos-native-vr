@@ -24,6 +24,10 @@ game=$4; vr="$game/Openvr/win64"
 shift 5
 [[ "${*: -1}" != --dry-run ]] || exit 0
 case "$1" in
+    --update)
+        [[ "$2" == --channel && "$3" == stable ]]
+        touch "$game/fetched-payload"
+        ;;
     --install)
         [[ "$2" == --scope && "$3" == vr ]]
         mv "$vr/openvr_api.dll" "$vr/openvr_api_orig.dll"
@@ -39,6 +43,8 @@ case "$1" in
 esac
 MOCK
 chmod +x "$tmp/installer"
+edup_fetch_payload "$game" "$tmp/installer"
+[[ -f "$game/fetched-payload" && $(edup_state "$game") == stock ]]
 edup_prepare "$game" vr "$tmp/installer"
 [[ $(edup_state "$game") == vr ]]
 # Repeated same-profile launch needs no installer.

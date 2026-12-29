@@ -33,6 +33,74 @@ ED-UP's native OpenXR path (no xrizer); DriverKit's lightweight Proton VR
 shim is needed for Proton's OpenXR integration. Camera passthrough was
 verified with both an OpenXR sample and Elite gameplay using WayVR.
 
+## Quick start
+
+Use SteamOS Desktop Mode, a normal user with sudo access, an installed
+Steam copy of Elite Dangerous: Odyssey with an initialized Proton prefix,
+and a connected PSVR2. The reference machine is SteamOS 3.9.8, build
+20261208.2. Installations and builds use the home volume, not the small
+SteamOS system or /var partitions. No SteamVR, Envision, Distrobox,
+passwordless sudo rules, or host compiler installation are required.
+Run these commands from a freshly cloned repository.
+
+### upstream-xrizer (recommended baseline)
+
+```bash
+./install.sh --profile upstream-xrizer --fetch
+./install.sh --profile upstream-xrizer --prepare
+./install.sh --profile upstream-xrizer --build-monado
+./install.sh --profile upstream-xrizer --build-xrizer
+./install.sh --profile upstream-xrizer --deploy
+```
+
+The entire sequence passed a clean-checkout, fresh-build-root,
+fresh-deployment and in-game test on the reference Steam Machine.
+The existing OS and ordinary Steam game/prefix were retained.
+
+### driverkit-edup (development, optional passthrough)
+
+```bash
+./install.sh --profile driverkit-edup --fetch
+./install.sh --profile driverkit-edup --prepare
+./install.sh --profile driverkit-edup --build-monado
+./install.sh --profile driverkit-edup --deploy
+./install.sh --profile driverkit-edup --fetch-tools
+```
+
+On the first ED-UP install, with Elite closed and stock game DLLs, request
+the official launcher to download the current signed stable patch, then
+install its VR scope without starting the game:
+
+```bash
+./scripts/launch-elite.sh --profile driverkit-edup --switch-edup --fetch-edup-payload --prepare-only
+```
+
+The tool-fetch and first-run payload workflow is implemented and
+mock-tested; a fresh hardware test is pending. ED-UP itself must support
+the installed Elite game version.
+
+### Configure and launch (both profiles)
+
+Set Elite's Steam Launch Options to the output of this command once per
+repository checkout, replacing previous options:
+
+```bash
+./scripts/launch-elite.sh --print-steam-options
+```
+
+Exit other VR services, turn on the PSVR2, and run one profile:
+
+```bash
+./scripts/launch-elite.sh --profile upstream-xrizer --headset-audio auto
+# Or, after exiting the first profile:
+./scripts/launch-elite.sh --profile driverkit-edup --passthrough
+```
+
+When switching a shared game installation between the profiles, add
+`--switch-edup` to authorize ED-UP's own installer to remove or install
+its VR files (settings retained). Normal launches do not update the
+patch or change its installed scope without explicit authorization.
+
 ## Profile names and isolation
 
 Profile IDs describe components, not stability. Each profile has its own
@@ -148,10 +216,14 @@ integration or GUI. These stages do not modify Elite, the active OpenXR
 runtime, the existing upstream-xrizer installation or its rollback copy.
 ### Launch DriverKit + ED-UP
 
-After deployment, follow the one-time Steam wrapper setup below. Install
-ED-UP VR using its [official launcher](https://github.com/characterecho-sean/ed-unofficial-patch/releases).
-The reference manual test used ED-UP v0.25.2 with Linux launcher 0.24.0.
-Do not install xrizer into this profile.
+After deployment, follow the quick-start instructions for fetching
+the [official ED-UP launcher](https://github.com/characterecho-sean/ed-unofficial-patch/releases)
+and WayVR. The reference manual test used ED-UP v0.25.2 with Linux
+launcher 0.24.0. The latter is pinned and SHA-256 verified by
+`--fetch-tools`. The official launcher's explicit `--update` command
+downloads and verifies the signed stable patch into its Proton-prefix
+cache; it does not install game DLLs by itself. Normal profile launches
+do not request updates. Do not install xrizer into this profile.
 
 The launcher uses the Proton shim built as part of the pinned DriverKit build:
 `build/driverkit-edup/by-os/<SteamOS BUILD_ID>/monado/compile/proton-vr-setup/bin/linux64/vrclient.so`.
@@ -177,15 +249,15 @@ or request upgrades. Use ED-UP's official tools to update it when desired.
 
 DriverKit's [passthrough documentation](https://github.com/mkooner/PSVR2-DriverKit/blob/8052f3ee74dfd5c44450e1ea7c8f036fe59c97a3/docs/psvr2-passthrough.md)
 requires an overlay client such as WayVR for the Linux headset function button.
-Download the desktop x86_64 AppImage from the
+`--fetch-tools` downloads the desktop x86_64 AppImage from the
 [WayVR v26.12.0 release](https://github.com/wayvr-org/wayvr/releases/tag/v26.12.0)
-and place it at:
+and verifies it at:
 
 `build/driverkit-edup/tools/WayVR-v26.12.0-x86_64.AppImage`
 
 The reference release SHA-256 is
 `e169d81cca498b7c6e3561e8466dbb6879529a323f99376629326e30f7cc98a8`.
-Verify with `sha256sum` before making it executable with `chmod +x`.
+The helper verifies this digest before making it executable.
 Alternatively specify the existing executable using `--wayvr-appimage PATH`.
 
 ```bash
@@ -304,15 +376,21 @@ Launch the verified upstream profile:
 
 ### Switching the shared Elite game between profiles
 
-Normally the launcher only verifies the current game files. If the installed
-ED-UP scope needs to change, supply the path to the ED-UP Linux launcher
-explicitly (or export `EDUP_LAUNCHER` in your terminal). For example:
+Normally the launcher only verifies the current game files. Use
+`--switch-edup` to authorize switching using the launcher fetched by
+`--fetch-tools`. Supply `--edup-launcher PATH` (or export
+`EDUP_LAUNCHER`) to authorize switching with another launcher instead.
 
 ```bash
-export EDUP_LAUNCHER="$HOME/Downloads/ed-up-launcher-linux-0.24.0/ed-up-launcher.sh"
-./scripts/launch-elite.sh --profile upstream-xrizer
-./scripts/launch-elite.sh --profile driverkit-edup --passthrough
+./scripts/launch-elite.sh --profile upstream-xrizer --switch-edup
+./scripts/launch-elite.sh --profile driverkit-edup --switch-edup --passthrough
 ```
+
+To explicitly adopt a newer signed stable ED-UP payload, first switch
+to the stock game, then run the DriverKit first-install command with
+`--fetch-edup-payload` again. A fresh game must have been run once
+normally through Steam to initialize the Proton prefix before ED-UP's
+official launcher can operate.
 
 Run these commands sequentially, not concurrently. The launcher invokes
 ED-UP's dry run, then its ordinary install or uninstall operation only if
@@ -359,7 +437,7 @@ Any required host integration (including device permissions) must be
 explicitly documented and separately approved. The old manual installation
 is independent of this project and is not automatically removed.
 Do not run the entire installer as root. The driverkit-edup
-installer supports `--dry-run`, `--fetch`, `--prepare`, `--build-monado` and `--deploy`. Its game launcher is separate.
+installer supports `--dry-run`, `--fetch`, `--fetch-tools`, `--prepare`, `--build-monado` and `--deploy`. Its game launcher is separate.
 
 ## Test the launcher with an existing native installation
 
@@ -507,6 +585,7 @@ experiments.
 - [x] Retest deployment, host linkage and hardware launch with the corrected installer.
 - [x] Validate a manual same-build atomic runtime exchange and hardware launch.
 - [x] Hardware-test the guarded installer rollback command.
+- [x] Verify upstream-xrizer from a fresh checkout, isolated build root and new deployment on an existing SteamOS installation.
 - [ ] Validate a fresh rebuild and upgrade across a SteamOS update.
 - [x] Verify PSVR2 earbud audio and document manual DisplayPort profile selection.
 - [x] Hardware-test opt-in launcher audio switching and restoration.
@@ -521,6 +600,8 @@ experiments.
 - [x] Implement shared Steam wrapper, ED-UP state switching and opt-in passthrough.
 - [x] Hardware-test integrated DriverKit/ED-UP gameplay and unobtrusive WayVR passthrough.
 - [x] Hardware-test ED-UP installation switching back to upstream-xrizer and back to DriverKit, including settings retention and gameplay.
+- [x] Implement explicit pinned tool fetching and signed payload download (mock tested).
+- [ ] Verify DriverKit tools and runtime from a fresh checkout/build environment.
 - [ ] Document performance, supported SteamOS versions, and known issues for community testing.
 
 See [the reference configuration](docs/reference-build.md) for the original build findings and safety constraints. Run `bash tests/smoke.sh`, `bash tests/launcher.sh`, `bash tests/preparation.sh` and `bash tests/deployment.sh` for the non-hardware checks.
