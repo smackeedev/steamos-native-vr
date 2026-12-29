@@ -4,6 +4,7 @@ set -euo pipefail
 
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 source "$root/scripts/profile-selection.sh"
+# A profile selects paths and source pins; the action selects exactly one stage.
 profile=upstream-xrizer
 action=''
 jobs=''
@@ -46,6 +47,7 @@ if [[ -n "$jobs" && ! "$jobs" =~ ^[1-9][0-9]*$ ]]; then
     die "--jobs must be a positive integer"
 fi
 [[ -n "$action" ]] || die "choose --dry-run, --fetch, --fetch-tools, --prepare, --build-monado, --build-xrizer, --deploy, or --rollback"
+# Dry runs only describe the selected profile. All real stages dispatch here.
 if [[ "$action" != --dry-run ]]; then
     case "$PROFILE_IMPLEMENTATION" in
         upstream-xrizer) [[ "$action" != --fetch-tools ]] || die "--fetch-tools is DriverKit-only" ;;

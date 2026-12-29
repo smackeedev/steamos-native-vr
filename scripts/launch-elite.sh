@@ -5,6 +5,7 @@ root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 # shellcheck source=/dev/null
 source "$root/scripts/profile-selection.sh"
 
+# Parse user options before resolving the requested profile and its paths.
 profile=upstream-xrizer
 unset prefix mode_override scale_override
 xrizer_dir=''
@@ -136,6 +137,8 @@ rundir=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}
 socket="$rundir/monado_comp_ipc"
 logdir="${XDG_STATE_HOME:-$HOME/.local/state}/$LOG_SUBDIR"
 umask 077
+# Both profiles share Elite game files and one Monado socket. Serializing
+# the entire session also prevents overlapping ED-UP install/uninstall actions.
 exec 9>"$rundir/steamos-native-vr.lock"
 flock -n 9 || die "another launcher is running"
 monado_ready() {
@@ -184,6 +187,8 @@ record="$rundir/steamos-native-vr.elite-session"
 record_owned=0
 # shellcheck source=/dev/null
 source "$root/scripts/session-audio.sh"
+# The EXIT trap also handles startup failures. Only stop child services
+# started here, and leave a pre-existing runtime installation untouched.
 cleanup() {
     local status=$?
     trap - EXIT INT TERM
@@ -211,6 +216,8 @@ mkfifo -m 600 -- "$fifo"
 # A regular file or /dev/null is not epoll-compatible on this Monado build.
 exec 8<>"$fifo"
 
+# Common compositor settings plus driver-specific refresh and pacing knobs.
+# Unset incompatible inherited settings rather than combining both drivers.
 export XRT_COMPOSITOR_COMPUTE="$COMPUTE"
 export XRT_COMPOSITOR_SCALE_PERCENTAGE="$RENDER_SCALE"
 export XRT_COMPOSITOR_LOG="$COMPOSITOR_LOG"
@@ -229,6 +236,7 @@ esac
 echo "Starting native Monado ($PROFILE_ID)..."
 "$service" <&8 >"$log" 2>&1 8>&- 9>&- &
 monado_pid=$!
+# An open IPC socket alone is not proof of a ready realtime compositor.
 realtime_ready() { grep -q 'Created device and .*queue with VK_QUEUE_GLOBAL_PRIORITY_REALTIME_EXT' "$log"; }
 for ((i=0; i<60; i++)); do
     if ! kill -0 "$monado_pid" 2>/dev/null; then
@@ -275,6 +283,8 @@ mv -T -- "$session/record" "$record"
 record_owned=1
 echo "Launching Elite Dangerous..."
 steam -applaunch 359320 8>&- 9>&-
+# Steam may already be running; it does not reliably inherit this shell
+# environment. Require the wrapper handshake before accepting game startup.
 echo "Waiting for Elite Dangerous..."
 for ((i=0; i<180; i++)); do
     if [[ -f "$session/steam-wrapper.started" ]] && elite_running; then break; fi

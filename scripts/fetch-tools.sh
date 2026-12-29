@@ -12,6 +12,7 @@ check_hash() {
     [[ "${actual%% *}" == "$expected" ]]
 }
 
+# Download to a temporary location and verify the pinned hash before publishing.
 download_verified() (
     local url=$1 expected=$2 dest=$3 pending
     if [[ -e "$dest" || -L "$dest" ]]; then
@@ -28,6 +29,8 @@ download_verified() (
     printf 'Downloaded and verified: %s\n' "$dest"
 )
 
+# An incomplete extraction must never be treated as an installed launcher.
+# Validate archive paths and file types before extracting into a pending directory.
 extract_edup() (
     local archive=$1 dest=$2 pending
     # The archive is checked before extraction. Keep the complete bundle;

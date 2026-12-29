@@ -21,6 +21,8 @@ session=${fields[4]}
 [[ "$prefix" == /* && "$bridge" == /* && "$prefix$bridge" != *:* ]] || die "invalid runtime paths"
 manifest="$prefix/share/openxr/1/openxr_monado.json"
 [[ -r "$manifest" && -r "$bridge/bin/linux64/vrclient.so" ]] || die "runtime or bridge missing"
+# DriverKit uses ED-UP native OpenXR; suppress DXVK's extra OpenVR provider.
+# XRizer needs ordinary DXVK OpenVR integration.
 case "$profile" in
     upstream-xrizer) unset DXVK_NO_VR ;;
     driverkit-edup) export DXVK_NO_VR=1 ;;
@@ -29,6 +31,8 @@ esac
 export DXVK_HUD=devinfo,fps,frametimes,gpuload
 export VR_OVERRIDE="$bridge"
 export XR_RUNTIME_JSON="$manifest"
+# Expose the runtime and, if outside that prefix, the bridge to the Steam
+# container read-only. Import the selected host OpenXR manifest into Proton.
 export PRESSURE_VESSEL_FILESYSTEMS_RO="$prefix"
 if [[ "$bridge" != "$prefix/"* ]]; then
     export PRESSURE_VESSEL_FILESYSTEMS_RO="$prefix:$bridge"

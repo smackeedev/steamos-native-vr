@@ -107,6 +107,8 @@ main() {
         command -v "$tool" >/dev/null || die "missing host tool: $tool (do not install it to the host automatically)"
     done
 
+    # Separate roots by SteamOS build ID and profile so an OS change cannot
+    # silently reuse an older guest ABI. The marker is written only at the end.
     local -a repos
     detect_repositories /etc/pacman.conf "$release"
     local project=/home/steamos-native-vr

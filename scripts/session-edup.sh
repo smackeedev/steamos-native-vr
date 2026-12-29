@@ -1,5 +1,6 @@
 # ED-UP owns the game DLL transaction and settings. Never manually replace
 # game DLLs here. A partial, flat or unknown installation is not safe to switch.
+# Return stock, vr or unknown; never infer a complete install from a single DLL.
 edup_state() {
     local game=$1 vr="$1/Openvr/win64" scope
     [[ -f "$game/EliteDangerous64.exe" && -f "$vr/openvr_api.dll" ]] || { echo unknown; return; }
@@ -33,6 +34,8 @@ edup_prepare() {
         printf 'Game state is %s, but profile requires %s. Pass --switch-edup to use the fetched launcher, or --edup-launcher /absolute/path/ed-up-launcher.sh.\n' "$actual" "$expected" >&2
         return 1
     fi
+    # Compare the original OpenVR DLL before and after each transaction.
+    # This is a per-switch integrity check, not a fixed game-version checksum.
     local vr="$game/Openvr/win64"
     local -a args
     if [[ "$expected" == vr ]]; then

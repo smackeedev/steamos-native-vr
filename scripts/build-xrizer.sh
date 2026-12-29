@@ -18,6 +18,7 @@ ready="$BUILD_ROOT_PARENT/$BUILD_ID/ready"
     die "build root not ready for this SteamOS build; run --prepare first"
 [[ -d "$work/sources/xrizer" ]] || die "run --fetch first"
 verify_checkout "$work/sources/xrizer" "$XRIZER_URL" "$XRIZER_REV"
+# Use the same workspace lock and pending-stage convention as Monado.
 work=$(realpath -e -- "$work")
 exec 9>"$work/.compile.lock"
 flock -n 9 || die "another compilation is running"
@@ -29,6 +30,7 @@ stage=$(mktemp -d "$builddir/stage.pending.XXXXXXXX")
 stage_name=$(basename -- "$stage")
 printf 'xrizer source: %s\nBuild directory: %s\nFinal runtime prefix (not deployed yet): %s\n' \
     "$XRIZER_REV" "$builddir" "$INSTALL_PREFIX"
+# The privileged helper adds guest toolchain packages, then runs Cargo as us.
 if sudo /usr/bin/unshare --mount --propagation private /usr/bin/bash \
     "$root/scripts/build-xrizer-root.sh" "$work" "$(id -u)" "$(id -g)" \
     "$BUILD_ID" "$jobs" "$INSTALL_PREFIX" "$stage_name" 2>&1 | tee "$builddir/build.log"; then

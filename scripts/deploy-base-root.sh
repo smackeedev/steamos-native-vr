@@ -163,6 +163,8 @@ main() {
         verify_tree "$xrizer"
         [[ -f "$xrizer/bin/linux64/vrclient.so" && ! -L "$xrizer/bin/linux64/vrclient.so" ]] || die "missing staged vrclient.so"
     fi
+    # Assemble a protected candidate first; on failure retain it for diagnosis.
+    # If it has already moved to the final path, remove the capability and move it back.
     local candidate moved=0 complete=0
     candidate=$(mktemp -d "$runtime/.$runtime_name.pending.XXXXXXXX")
     cleanup() {
@@ -213,6 +215,7 @@ main() {
     [[ "$rpath" == *"[$prefix/lib]"* ]] || die "unexpected service RPATH: $rpath"
     printf 'Verified service RPATH: %s\n' "$rpath"
 
+    # Linkage must be checked at the final absolute RPATH, not the staging path.
     mv -T -- "$candidate" "$prefix"
     moved=1
     verify_tree "$prefix"

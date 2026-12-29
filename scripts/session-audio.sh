@@ -109,6 +109,8 @@ audio_begin() {
     echo "Headset audio selected: $sink"
 }
 
+# Restore the saved profile and sink when possible, but do not override a
+# different card profile deliberately selected while the game was running.
 audio_restore() {
     [[ -n "$audio_target_card" ]] || return 0
     local current i

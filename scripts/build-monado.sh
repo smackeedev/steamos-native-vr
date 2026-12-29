@@ -28,6 +28,8 @@ if [[ "$PROFILE_IMPLEMENTATION" == driverkit-edup ]]; then
     [[ -d "$checkout/monado" && ! -L "$checkout/monado" && -f "$checkout/monado/CMakeLists.txt" ]] ||
         die "bundled DriverKit Monado source not found"
 fi
+# Serialize compilation and deployment in this profile workspace. Keep a
+# completed stage intact and publish a new one only after the build succeeds.
 work=$(realpath -e -- "$work")
 exec 9>"$work/.compile.lock"
 flock -n 9 || die "another compilation is running"
@@ -39,6 +41,7 @@ stage=$(mktemp -d "$builddir/stage.pending.XXXXXXXX")
 stage_name=$(basename -- "$stage")
 printf 'Profile: %s\nMonado source: %s\nBuild directory: %s\nFinal runtime prefix (not deployed yet): %s\n' \
     "$PROFILE_ID" "$MONADO_REV" "$builddir" "$INSTALL_PREFIX"
+# Mount operations need root; the helper drops back to this user for CMake.
 if sudo /usr/bin/unshare --mount --propagation private /usr/bin/bash \
     "$root/scripts/build-monado-root.sh" "$work" "$(id -u)" "$(id -g)" \
     "$BUILD_ID" "$jobs" "$INSTALL_PREFIX" "$stage_name" 2>&1 | tee "$builddir/build.log"; then
