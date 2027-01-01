@@ -9,6 +9,7 @@ source "$root/scripts/profile-selection.sh"
 profile=upstream-xrizer
 unset prefix mode_override scale_override
 xrizer_dir=''
+steamvr_dir=''
 print_options=0
 passthrough=0
 wayvr=''
@@ -24,9 +25,10 @@ usage() {
 Usage: ./scripts/launch-elite.sh [--profile PROFILE] [--prefix PATH] [--mode INDEX] [--render-scale PERCENT]
                           [--headset-audio auto | --headset-audio CARD PROFILE]
        ./scripts/launch-elite.sh --profile driverkit-edup [--passthrough] [--wayvr-appimage PATH]
+       ./scripts/launch-elite.sh --profile driverkit-steamvr [--steamvr-dir PATH]
        ./scripts/launch-elite.sh --print-steam-options
 
-Default profile: upstream-xrizer. Set the printed Steam launch options once for both profiles.
+Default profile: upstream-xrizer. Set the printed Steam launch options once for all profiles.
 Selecting a profile automatically installs/uninstalls ED-UP VR as needed (settings retained).
 --edup-launcher PATH overrides the fetched launcher; alternatively set EDUP_LAUNCHER.
   Ordinary profile launches never request a patch update or purge settings.
@@ -43,16 +45,19 @@ Selecting a profile automatically installs/uninstalls ED-UP VR as needed (settin
 --headset-audio auto detects the available PS VR2 DisplayPort stereo port.
 --headset-audio CARD PROFILE selects a specific HDMI/DisplayPort stereo profile.
 Both modes restore the prior audio profile and default sink on exit.
-This script starts its own Monado and refuses to stop or reuse another service.
+Monado profiles start and stop their own service. SteamVR must be started and stopped
+separately; use DriverKit with Direct Mode off and verify the headset is ready.
+--steamvr-dir PATH overrides the installed SteamVR directory (SteamVR profile only).
 USAGE
 }
 die() { printf 'Error: %s\n' "$*" >&2; exit 1; }
 while (($#)); do
     case "$1" in
-        --profile|--prefix|--xrizer-dir|--mode|--render-scale|--edup-launcher|--game-dir|--proton-shim-dir|--wayvr-appimage)
+        --profile|--prefix|--xrizer-dir|--mode|--render-scale|--edup-launcher|--game-dir|--proton-shim-dir|--wayvr-appimage|--steamvr-dir)
             (($# >= 2)) || die "$1 requires a value"
             case "$1" in
                 --profile) profile=$2 ;;
+                --steamvr-dir) steamvr_dir=$2 ;;
                 --prefix) prefix=$2 ;;
                 --xrizer-dir) xrizer_dir=$2 ;;
                 --mode) mode_override=$2 ;;
@@ -80,17 +85,26 @@ while (($#)); do
     esac
 done
 profile_select "$root" "$profile" || die "unknown profile: $profile"
-prefix=${prefix-$INSTALL_PREFIX}
-RENDER_SCALE=${scale_override-$RENDER_SCALE}
-[[ "$prefix" == /* && "$prefix" != *:* ]] || die "--prefix must be absolute and contain no colon"
-[[ "$RENDER_SCALE" =~ ^[1-9][0-9]*$ ]] || die "render scale must be a positive integer"
-
-service="$prefix/bin/monado-service"
-manifest="$prefix/share/openxr/1/openxr_monado.json"
 if ((print_options)); then
     printf 'bash %q %%command%%\n' "$root/scripts/steam-elite-wrapper.sh"
     exit 0
 fi
+if [[ "$PROFILE_IMPLEMENTATION" == driverkit-steamvr ]]; then
+    [[ -z "${prefix-}${mode_override-}${scale_override-}$xrizer_dir$wayvr$proton_shim" ]] &&
+        (( ! passthrough && ! fetch_edup_payload )) ||
+        die "SteamVR uses DriverKit/SteamVR settings, not Monado, ED-UP, xrizer or WayVR options"
+    prefix=${steamvr_dir:-$STEAMVR_DIR}
+    bridge=$prefix
+else
+    [[ -z "$steamvr_dir" ]] || die "--steamvr-dir is SteamVR-only"
+    prefix=${prefix-$INSTALL_PREFIX}
+    RENDER_SCALE=${scale_override-$RENDER_SCALE}
+    [[ "$RENDER_SCALE" =~ ^[1-9][0-9]*$ ]] || die "render scale must be a positive integer"
+fi
+[[ "$prefix" == /* && "$prefix" != *:* && "$prefix" != *$'\n'* ]] || die "runtime path must be absolute and contain no colon or newline"
+
+service="$prefix/bin/monado-service"
+manifest="$prefix/share/openxr/1/openxr_monado.json"
 case "$PROFILE_IMPLEMENTATION" in
     upstream-xrizer)
         (( ! passthrough )) && [[ -z "$wayvr$proton_shim" ]] || die "WayVR passthrough and Proton shim are DriverKit-only"
@@ -118,10 +132,14 @@ case "$PROFILE_IMPLEMENTATION" in
             die "--wayvr-appimage requires --passthrough"
         fi
         ;;
+    driverkit-steamvr) expected_edup=stock ;;
     *) die "unsupported profile" ;;
 esac
 ((EUID != 0)) || die "run as your normal desktop user, not root"
-if (( ! prepare_only )); then
+if (( ! prepare_only )) && [[ "$PROFILE_IMPLEMENTATION" == driverkit-steamvr ]]; then
+    [[ -x "$prefix/bin/linux64/vrserver" && -x "$prefix/bin/linux64/vrcompositor" && -r "$prefix/bin/linux64/vrclient.so" ]] ||
+        die "SteamVR installation missing at $prefix (install SteamVR or pass --steamvr-dir)"
+elif (( ! prepare_only )); then
     [[ -x "$service" ]] || die "native Monado is not installed at $prefix"
     [[ -r "$manifest" ]] || die "runtime manifest not found: $manifest"
     [[ "$bridge" == /* && "$bridge" != *:* && -r "$bridge/bin/linux64/vrclient.so" ]] ||
@@ -135,7 +153,7 @@ rundir=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}
 socket="$rundir/monado_comp_ipc"
 logdir="${XDG_STATE_HOME:-$HOME/.local/state}/$LOG_SUBDIR"
 umask 077
-# Both profiles share Elite game files and one Monado socket. Serializing
+# All profiles share Elite game files and the headset. Serializing
 # the entire session also prevents overlapping ED-UP install/uninstall actions.
 exec 9>"$rundir/steamos-native-vr.lock"
 flock -n 9 || die "another launcher is running"
@@ -145,10 +163,23 @@ monado_ready() {
 elite_running() {
     pgrep -u "$(id -u)" -f '[E]liteDangerous64\.exe' >/dev/null
 }
+steamvr_active() {
+    pgrep -u "$(id -u)" -x vrserver >/dev/null || pgrep -u "$(id -u)" -x vrcompositor >/dev/null
+}
+steamvr_ready() {
+    pgrep -u "$(id -u)" -x vrserver >/dev/null && pgrep -u "$(id -u)" -x vrcompositor >/dev/null
+}
 elite_running && die "Elite Dangerous is already running"
 pgrep -u "$(id -u)" -f '[E]DLaunch\.exe' >/dev/null && die "close the Elite launcher first"
 if monado_ready || pgrep -u "$(id -u)" -x monado-service >/dev/null; then
     die "another Monado service is running; stop it before starting this launcher"
+fi
+if [[ "$PROFILE_IMPLEMENTATION" == driverkit-steamvr ]]; then
+    if (( ! prepare_only )); then
+        steamvr_ready || die "start SteamVR with DriverKit first and verify tracking in the headset"
+    fi
+elif steamvr_active; then
+    die "close SteamVR before launching a standalone Monado profile"
 fi
 
 [[ "$game_dir" == /* && -f "$game_dir/EliteDangerous64.exe" ]] || die "Elite product directory missing: $game_dir (pass --game-dir)"
@@ -175,6 +206,7 @@ edup_prepare "$game_dir" "$expected_edup" "$edup_launcher" 9>&- || die "ED-UP pr
 
 mkdir -p -- "$logdir"
 log="$logdir/monado.log"
+if [[ "$PROFILE_IMPLEMENTATION" == driverkit-steamvr ]]; then log="$logdir/session.log"; fi
 session=$(mktemp -d "$rundir/steamos-native-vr.XXXXXX")
 fifo="$session/stdin"
 monado_pid=''
@@ -200,6 +232,9 @@ cleanup() {
         wait "$monado_pid" 2>/dev/null || true
     fi
     audio_restore
+    if [[ "$PROFILE_IMPLEMENTATION" == driverkit-steamvr ]]; then
+        printf 'Session ended (exit %s)\n' "$status" >>"$log"
+    fi
     rm -f -- "$fifo" "$session/steam-wrapper.started" "$session/record"
     rmdir -- "$session" 2>/dev/null || true
     echo "VR session ended. Log: $log"
@@ -208,46 +243,61 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
-mkfifo -m 600 -- "$fifo"
-# A regular file or /dev/null is not epoll-compatible on this Monado build.
-exec 8<>"$fifo"
+# SteamVR owns the headset/compositor and remains running after this session.
+# Keep fd 8 open for the common launch code, but do not start Monado.
+if [[ "$PROFILE_IMPLEMENTATION" == driverkit-steamvr ]]; then
+    exec 8<>/dev/null
+    printf 'Profile: %s\nSteamVR runtime: %s\nStock OpenVR; SteamVR was started externally.\n' "$PROFILE_ID" "$prefix" >"$log"
+    echo "Using the running SteamVR instance ($prefix)."
+else
+    mkfifo -m 600 -- "$fifo"
+    # A regular file or /dev/null is not epoll-compatible on this Monado build.
+    exec 8<>"$fifo"
 
-# Common compositor settings plus driver-specific refresh and pacing knobs.
-# Unset incompatible inherited settings rather than combining both drivers.
-export XRT_COMPOSITOR_COMPUTE="$COMPUTE"
-export XRT_COMPOSITOR_SCALE_PERCENTAGE="$RENDER_SCALE"
-export XRT_COMPOSITOR_LOG="$COMPOSITOR_LOG"
-case "$PROFILE_IMPLEMENTATION" in
-    upstream-xrizer)
-        export XRT_COMPOSITOR_DESIRED_MODE="$DISPLAY_MODE"
-        export U_PACING_APP_USE_MIN_FRAME_PERIOD="$MIN_FRAME_PERIOD"
-        unset PSVR2_REFRESH_HZ PSVR2_PASSTHROUGH
-        ;;
-    driverkit-edup)
-        unset XRT_COMPOSITOR_DESIRED_MODE U_PACING_APP_USE_MIN_FRAME_PERIOD
-        unset U_PACING_APP_IMMEDIATE_WAIT_FRAME_RETURN_BELOW_REFRESH
-        export PSVR2_REFRESH_HZ="$REFRESH_HZ" PSVR2_PASSTHROUGH="$passthrough"
-        ;;
-esac
-echo "Starting native Monado ($PROFILE_ID)..."
-"$service" <&8 >"$log" 2>&1 8>&- 9>&- &
-monado_pid=$!
-# An open IPC socket alone is not proof of a ready realtime compositor.
-realtime_ready() { grep -q 'Created device and .*queue with VK_QUEUE_GLOBAL_PRIORITY_REALTIME_EXT' "$log"; }
-for ((i=0; i<60; i++)); do
-    if ! kill -0 "$monado_pid" 2>/dev/null; then
+    # Common compositor settings plus driver-specific refresh and pacing knobs.
+    # Unset incompatible inherited settings rather than combining both drivers.
+    export XRT_COMPOSITOR_COMPUTE="$COMPUTE"
+    export XRT_COMPOSITOR_SCALE_PERCENTAGE="$RENDER_SCALE"
+    export XRT_COMPOSITOR_LOG="$COMPOSITOR_LOG"
+    case "$PROFILE_IMPLEMENTATION" in
+        upstream-xrizer)
+            export XRT_COMPOSITOR_DESIRED_MODE="$DISPLAY_MODE"
+            export U_PACING_APP_USE_MIN_FRAME_PERIOD="$MIN_FRAME_PERIOD"
+            unset PSVR2_REFRESH_HZ PSVR2_PASSTHROUGH
+            ;;
+        driverkit-edup)
+            unset XRT_COMPOSITOR_DESIRED_MODE U_PACING_APP_USE_MIN_FRAME_PERIOD
+            unset U_PACING_APP_IMMEDIATE_WAIT_FRAME_RETURN_BELOW_REFRESH
+            export PSVR2_REFRESH_HZ="$REFRESH_HZ" PSVR2_PASSTHROUGH="$passthrough"
+            ;;
+    esac
+    echo "Starting native Monado ($PROFILE_ID)..."
+    "$service" <&8 >"$log" 2>&1 8>&- 9>&- &
+    monado_pid=$!
+    # An open IPC socket alone is not proof of a ready realtime compositor.
+    realtime_ready() { grep -q 'Created device and .*queue with VK_QUEUE_GLOBAL_PRIORITY_REALTIME_EXT' "$log"; }
+    for ((i=0; i<60; i++)); do
+        if ! kill -0 "$monado_pid" 2>/dev/null; then
+            tail -20 "$log" >&2
+            die "Monado exited unexpectedly"
+        fi
+        if monado_ready && realtime_ready; then break; fi
+        sleep 1
+    done
+    if ! monado_ready || ! realtime_ready; then
         tail -20 "$log" >&2
-        die "Monado exited unexpectedly"
+        die "Monado did not initialize with REALTIME Vulkan priority"
     fi
-    if monado_ready && realtime_ready; then break; fi
-    sleep 1
-done
-if ! monado_ready || ! realtime_ready; then
-    tail -20 "$log" >&2
-    die "Monado did not initialize with REALTIME Vulkan priority"
+    echo "REALTIME Vulkan priority confirmed."
+    sleep 3
 fi
-echo "REALTIME Vulkan priority confirmed."
-sleep 3
+runtime_alive() {
+    if [[ "$PROFILE_IMPLEMENTATION" == driverkit-steamvr ]]; then
+        steamvr_ready
+    else
+        kill -0 "$monado_pid" 2>/dev/null
+    fi
+}
 if [[ -n "$audio_card" || -n "$audio_profile_name" ]]; then
     audio_begin "$audio_card" "$audio_profile_name" || die "headset audio setup failed"
 fi
@@ -287,13 +337,18 @@ for ((i=0; i<180; i++)); do
     if ((i == 30)) && [[ ! -f "$session/steam-wrapper.started" ]]; then
         die "Steam wrapper was not invoked. Close Elite if it opened and replace Steam Launch Options with: $(printf 'bash %q %%command%%' "$root/scripts/steam-elite-wrapper.sh")"
     fi
-    kill -0 "$monado_pid" 2>/dev/null || die "Monado stopped"
+    runtime_alive || die "VR runtime stopped"
     sleep 1
 done
 [[ -f "$session/steam-wrapper.started" ]] && elite_running || die "Elite startup timed out"
-echo "Elite is running with $PROFILE_ID. Monado will stop when Elite exits."
+echo "Elite is running with $PROFILE_ID."
+if [[ "$PROFILE_IMPLEMENTATION" == driverkit-steamvr ]]; then
+    echo "SteamVR will remain running when Elite exits; close it manually before switching profiles."
+else
+    echo "Monado will stop when Elite exits."
+fi
 while elite_running; do
-    kill -0 "$monado_pid" 2>/dev/null || die "Monado stopped"
+    runtime_alive || die "VR runtime stopped"
     sleep 2
 done
 echo "Elite Dangerous has exited."

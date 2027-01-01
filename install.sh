@@ -23,6 +23,7 @@ Usage: ./install.sh [--profile PROFILE] ACTION [--jobs N]
   --rollback      Atomically exchange upstream-xrizer and upstream-xrizer.known-good on the same SteamOS build.
 
 Default profile: upstream-xrizer. driverkit-edup supports --dry-run, --fetch, --fetch-tools, --prepare, --build-monado and --deploy only.
+driverkit-steamvr uses an external SteamVR/DriverKit installation; --dry-run only.
 USAGE
 }
 die() { printf 'Error: %s\n' "$*" >&2; exit 2; }
@@ -46,6 +47,11 @@ if [[ -n "$jobs" && ! "$jobs" =~ ^[1-9][0-9]*$ ]]; then
     die "--jobs must be a positive integer"
 fi
 [[ -n "$action" ]] || die "choose --dry-run, --fetch, --fetch-tools, --prepare, --build-monado, --build-xrizer, --deploy, or --rollback"
+if [[ "$PROFILE_IMPLEMENTATION" == driverkit-steamvr ]]; then
+    [[ "$action" == --dry-run && -z "$jobs" ]] || die "driverkit-steamvr uses the official DriverKit installer and SteamVR; see docs/steamvr.md (only --dry-run is supported)"
+    printf 'Profile: %s (DEVELOPMENT; hardware verification pending)\nRuntime: SteamVR + native PSVR2-DriverKit SteamVR driver\nGame: stock OpenVR (no ED-UP, no xrizer)\nDefault SteamVR directory: %s\nSetup: docs/steamvr.md\nNo changes made.\n' "$PROFILE_ID" "$STEAMVR_DIR"
+    exit 0
+fi
 # Dry runs only describe the selected profile. All real stages dispatch here.
 if [[ "$action" != --dry-run ]]; then
     case "$PROFILE_IMPLEMENTATION" in

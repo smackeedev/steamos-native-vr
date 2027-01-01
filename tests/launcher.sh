@@ -100,7 +100,7 @@ prepare_profile driverkit-edup
 cmp "$game/installer-calls" "$tmp/previous-calls"
 if prepare_profile driverkit-edup --fetch-edup-payload; then exit 1; fi
 cmp "$game/installer-calls" "$tmp/previous-calls"
-prepare_profile upstream-xrizer
+prepare_profile driverkit-steamvr
 [[ $(edup_state "$game") == stock && -e "$game/edup.ini" ]]
 prepare_profile driverkit-edup
 [[ $(edup_state "$game") == vr && $(grep -cx -- '--update --channel stable' "$game/installer-calls") == 1 ]]

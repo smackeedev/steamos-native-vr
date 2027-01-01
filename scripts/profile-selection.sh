@@ -2,6 +2,7 @@
 profile_resolve() {
     case "$1" in
         upstream-xrizer) printf '%s\n' upstream-xrizer ;;
+        driverkit-steamvr) printf '%s\n' driverkit-steamvr ;;
         driverkit-edup) printf '%s\n' driverkit-edup ;;
         *) return 1 ;;
     esac
@@ -10,7 +11,8 @@ profile_resolve() {
 profile_list() {
     printf '%s\n' \
         'upstream-xrizer  verified on reference Steam Machine (upstream Monado + xrizer)' \
-        'driverkit-edup   development (DriverKit Monado + ED-UP, optional WayVR passthrough)'
+        'driverkit-edup   development (DriverKit Monado + ED-UP, optional WayVR passthrough)' \
+        'driverkit-steamvr development (externally installed DriverKit + SteamVR, stock Elite)'
 }
 
 profile_select() {
@@ -21,7 +23,7 @@ profile_select() {
     [[ "$PROFILE_ID" == "$canonical" ]]
 }
 
-# Both profiles may need the DriverKit tool when switching the shared game.
+# All profiles may need the DriverKit tool when switching the shared game.
 # Use a subshell so selecting its paths cannot overwrite the active profile.
 managed_edup_launcher() (
     local repo=$1

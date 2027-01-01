@@ -1,21 +1,21 @@
 # SteamOS Native VR
 
-Build and run Monado directly on SteamOS for PSVR2 and Elite Dangerous, without SteamVR, Envision or Distrobox running during gameplay. Builds use an isolated SteamOS-compatible environment; the runtime uses the host graphics stack.
+Build and run Monado directly on SteamOS for PSVR2 and Elite Dangerous, without SteamVR, Envision or Distrobox running during standalone gameplay. A third, experimental SteamVR profile provides a native OpenVR comparison. Builds use an isolated SteamOS-compatible environment; the runtime uses the host graphics stack.
 
 ## Choose a profile
 
-| | `upstream-xrizer` | `driverkit-edup` |
-| --- | --- | --- |
-| Status | Recommended baseline | Working development profile |
-| Runtime | Upstream Monado + XRizer | PSVR2-DriverKit Monado + ED-UP native OpenXR |
-| PSVR2 earbuds | Yes | Yes |
-| Passthrough | Not supported by this profile | Yes, with WayVR |
-| On-foot VR in Odyssey | Flat projection | Stereoscopic 3D |
-| Performance / tracking | Higher observed frame rate; stable tracking in reference tests | Lower observed frame rate; slight positional shifting under investigation |
-| Fresh-checkout test | Passed, including new prefix | Passed |
-| Post-cleanup reboot test | Passed | Passed |
+| | `upstream-xrizer` | `driverkit-edup` | `driverkit-steamvr` |
+| --- | --- | --- | --- |
+| Status | Recommended baseline | Working development profile | Experimental; hardware test pending |
+| Runtime | Upstream Monado + XRizer | PSVR2-DriverKit Monado + ED-UP native OpenXR | SteamVR + PSVR2-DriverKit native OpenVR |
+| PSVR2 earbuds | Yes | Yes | Untested |
+| Passthrough | Not supported by this profile | Yes, with WayVR | SteamVR Room View (untested) |
+| On-foot VR in Odyssey | Flat projection | Stereoscopic 3D | Stock Elite flat projection expected |
+| Performance / tracking | Higher observed frame rate; stable tracking in reference tests | Lower observed frame rate; slight positional shifting under investigation | Not benchmarked |
+| Fresh-checkout test | Passed, including new prefix | Passed | Mock tests only |
+| Post-cleanup reboot test | Passed | Passed | Pending |
 
-Both profiles were built from scratch and played successfully on one AMD-powered Steam Machine running SteamOS 3.9.8 (build `20261208.2`, December 29, 2026). The clean test started with a fresh repository checkout and separate new build roots and runtimes. The existing SteamOS installation, Steam game installation and Proton prefix were retained (ED-UP switched the game DLLs normally), including prior ED-UP settings. Existing user configuration, such as WayVR settings, was not reset. This is not a factory-reset test or a claim of support for every SteamOS version or device. The upstream runtime was subsequently rebuilt into its profile-specific prefix, and automatic profile switching passed in both directions. Both profiles also launched and worked after removing the earlier experimental installations, custom sudoers rule, Ignition compatibility driver and SteamVR Linux Fixes implicit Vulkan layer, and rebooting the reference machine. No improvement to the DriverKit/ED-UP performance issue was observed after cleanup. The new-prefix upstream rollback still needs hardware verification.
+The two Monado profiles were built from scratch and played successfully on one AMD-powered Steam Machine running SteamOS 3.9.8 (build `20261208.2`, December 29, 2026). The clean test started with a fresh repository checkout and separate new build roots and runtimes. The existing SteamOS installation, Steam game installation and Proton prefix were retained (ED-UP switched the game DLLs normally), including prior ED-UP settings. Existing user configuration, such as WayVR settings, was not reset. This is not a factory-reset test or a claim of support for every SteamOS version or device. The upstream runtime was subsequently rebuilt into its profile-specific prefix, and automatic profile switching passed in both directions. Both profiles also launched and worked after removing the earlier experimental installations, custom sudoers rule, Ignition compatibility driver and SteamVR Linux Fixes implicit Vulkan layer, and rebooting the reference machine. No improvement to the DriverKit/ED-UP performance issue was observed after cleanup. The new-prefix upstream rollback still needs hardware verification.
 
 ## Quick start
 
@@ -23,7 +23,7 @@ Both profiles were built from scratch and played successfully on one AMD-powered
 
 - Use SteamOS Desktop Mode with a normal user account that can use `sudo`.
 - Have Elite Dangerous: Odyssey installed in Steam; run it normally once to initialize its Proton prefix.
-- Connect your PSVR2, and close Elite, SteamVR and any other Monado service before launching a profile.
+- Connect your PSVR2, and close Elite and any other Monado service before launching a profile. Close SteamVR for standalone profiles; start SteamVR separately for driverkit-steamvr.
 - Host tools such as `git`, `pacstrap`, `arch-chroot`, `setcap` and `flock` must already be present (as they were on the reference system). DriverKit tool downloads also require `curl`, `python3` and `sha256sum`.
 - Allow at least 10 GiB free for each fresh build root, plus additional room for sources, compilation and downloads. Keep the clone on the home volume. No custom sudoers entry, host compiler installation or disabling SteamOS read-only protection is required.
 
@@ -52,7 +52,7 @@ Recommended if you primarily fly ships and want the better-performing reference 
 
 **2. Configure Steam launch options**
 
-Run the command below. Copy its output into Elite Dangerous → Properties → General → Launch Options, replacing the existing options (save them first). Do this once per repository checkout; the output is identical for both profiles.
+Run the command below. Copy its output into Elite Dangerous → Properties → General → Launch Options, replacing the existing options (save them first). Do this once per repository checkout; the output is identical for all profiles.
 
 ```bash
 ./scripts/launch-elite.sh --print-steam-options
@@ -110,9 +110,19 @@ If not already configured from this checkout, copy the output of this command in
 
 Press the headset function button to toggle passthrough. Omit `--passthrough` if you do not need it, or omit `--headset-audio auto` to keep your current audio routing. WayVR runs headlessly with a profile-local configuration and no desktop-sharing prompts in the reference test.
 
+### driverkit-steamvr (experimental)
+
+Native SteamVR + DriverKit, stock Elite OpenVR. Uses an externally registered DriverKit driver and SteamVR installation; no standalone build is required. Hardware verification is pending. See the [SteamVR setup and benchmark guide](docs/steamvr.md).
+
+```bash
+./install.sh --profile driverkit-steamvr --dry-run
+# After starting SteamVR and verifying the headset works:
+./scripts/launch-elite.sh --profile driverkit-steamvr
+```
+
 ### Switching profiles
 
-Both profiles share one Elite installation but use independent native runtimes. Exit Elite before switching, and leave the same Steam launch options in place. These commands assume both runtimes are deployed and ED-UP’s launcher has been fetched.
+All profiles share one Elite installation but use independent runtime paths. Close SteamVR before returning to a standalone profile. Exit Elite before switching, and leave the same Steam launch options in place. These commands assume both runtimes are deployed and ED-UP’s launcher has been fetched.
 
 ```bash
 # Switch to upstream Monado + XRizer (uninstalls ED-UP VR if needed).
@@ -124,7 +134,7 @@ Both profiles share one Elite installation but use independent native runtimes. 
   --passthrough --headset-audio auto
 ```
 
-Selecting a profile automatically configures Elite's game DLLs: upstream-xrizer restores stock OpenVR, and driverkit-edup installs ED-UP VR when needed. Both use ED-UP's own installer downloaded by `--fetch-tools`. If the game already matches the profile, the installer is not run. Settings survive switching; unexpected or partial installations are refused. Ordinary launches never request a new ED-UP patch. To configure the game without starting VR, add `--prepare-only`.
+Selecting a profile automatically configures Elite's game DLLs: upstream-xrizer and driverkit-steamvr restore stock OpenVR, and driverkit-edup installs ED-UP VR when needed. All use ED-UP's own installer downloaded by `--fetch-tools`. If the game already matches the profile, the installer is not run. Settings survive switching; unexpected or partial installations are refused. Ordinary launches never request a new ED-UP patch. To configure the game without starting VR, add `--prepare-only`.
 
 ## What the installer changes
 
@@ -154,6 +164,7 @@ View available commands without changing anything:
 ./install.sh --list-profiles
 ./install.sh --profile upstream-xrizer --dry-run
 ./install.sh --profile driverkit-edup --dry-run
+./install.sh --profile driverkit-steamvr --dry-run
 ./scripts/launch-elite.sh --help
 ```
 
